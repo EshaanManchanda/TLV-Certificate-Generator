@@ -241,9 +241,27 @@ class MpdfCanvas {
 		return $runs;
 	}
 
+	/**
+	 * Code point of one UTF-8 character, or -1 if $char isn't exactly one valid character. Same result as
+	 * mb_ord(), which WordPress only polyfills from 7.1 (Requires at least is 6.0); PCRE's /u check rejects
+	 * overlong forms, surrogates and stray bytes, so the decode below only sees valid sequences.
+	 */
+	private static function code_point( string $char ): int {
+		if ( 1 !== preg_match( '/^.$/su', $char ) ) {
+			return -1;
+		}
+		$bytes = array_values( (array) unpack( 'C*', $char ) );
+		$count = count( $bytes );
+		$code  = $bytes[0] & ( 1 === $count ? 0x7F : 0xFF >> ( $count + 1 ) );
+		for ( $i = 1; $i < $count; $i++ ) {
+			$code = ( $code << 6 ) | ( $bytes[ $i ] & 0x3F );
+		}
+		return $code;
+	}
+
 	/** 'latn' (Latin-1 letters), a SCRIPT_FONTS key, or '' for neutral characters. */
 	private static function script_of( string $char ): string {
-		$code = mb_ord( $char );
+		$code = self::code_point( $char );
 		if ( $code >= 0x0900 && $code < 0x0D80 ) {
 			return self::INDIC_BLOCKS[ $code & ~0x7F ];
 		}

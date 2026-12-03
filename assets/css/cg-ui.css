@@ -274,6 +274,8 @@ body.cg-admin {
 /* ── Small utilities (used by the long settings screens) ─────────────────── */
 .cg-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .cg-row--end { align-items: flex-end; gap: 10px; }
+.cg-row > * { min-width: 0; max-width: 100%; }               /* let a field shrink on phones */
+.cg-row .regular-text { max-width: 100%; box-sizing: border-box; } /* WP's 25em width overflowed 375px */
 .cg-grow { flex: 1 1 auto; min-width: 0; }
 .cg-m0 { margin: 0; }
 .cg-mt-s { margin-top: 10px; }

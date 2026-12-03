@@ -10,12 +10,12 @@ Canonical settings are owned by `src/Services/SettingsService.php` (prefix `cg_`
 |---|---|
 | `certificate_generator_email_transport` | `wp_mail` or `smtp` |
 | `certificate_generator_email_from_name` / `certificate_generator_email_from_email` | Sender identity — for SMTP, `certificate_generator_email_from_email` must exactly match the authenticated SMTP account or delivery bounces ("Sender address rejected") |
-| `certificate_generator_email_subject` / `certificate_generator_email_body` | Global fallback HTML template with placeholders (see below) — used when no per-certificate-type template matches |
+| `certificate_generator_email_subject` / `certificate_generator_email_body` | The email template (subject and HTML body with placeholders, see below), used for every recipient. The Pro add-on can replace it per recipient type or certificate type |
 | `certificate_generator_smtp_host` / `certificate_generator_smtp_port` / `certificate_generator_smtp_username` / `certificate_generator_smtp_password` (encrypted) / `certificate_generator_smtp_encryption` | SMTP connection details, used by `src/Email/Transport/SmtpTransport.php` |
 
-### Per-certificate-type email templates
+### Per-type and per-certificate-type email templates (Pro add-on, since 8.0.0)
 
-Beyond the single global template above, the `wp_cg_email_templates` table (see [`DATABASE.md`](../dev/DATABASE.md)) stores named templates keyed 1:1 to a `certificate_type` — subject, title, message, attach-certificate toggle, reply-to, cc, bcc. `certificate_generator_send_email()` (`includes/Email/functions.php`) checks this table first and only falls back to `certificate_generator_email_subject`/`certificate_generator_email_body` when no row matches. Managed from **Settings → Email**; free on every plan (the **Email Templates** row in the [plan comparison](PLAN-COMPARISON.md)).
+Free builds every email from the template above and passes it through the `certificate_generator_email_template( $template, $context )` filter (keys `subject`, `title`, `message`, `attach_certificate`, `reply_to`, `cc`, `bcc`; context `entity_type`, `certificate_type`, `cg_id`). The Pro add-on 2.0.0 uses that filter for templates per recipient type (keys `{type}_email_*` in `certificate_generator_settings_email`) and per certificate type (the `wp_cg_email_templates` table, see [`DATABASE.md`](../dev/DATABASE.md)), in the order certificate type → recipient type → this template. Free keeps the stored values as they are, so they come back as soon as Pro 2.0.0 is active.
 
 ### Email placeholders
 

@@ -4,7 +4,7 @@ Tags: certificate, certificates, pdf certificate, bulk certificate, verification
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 7.10.0
+Stable tag: 8.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ Certificate Generator turns a WordPress site into a complete certificate system 
 * **Any language**: names in Hindi, Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada, Malayalam, Odia, Urdu and Arabic print with properly joined letters.
 * **Records**: add students, teachers and schools one by one, or import thousands from CSV. The import shows how each column maps and what will change before anything is saved. Export any time.
 * **Issue in bulk**: generate PDFs (and shareable PNGs) for everyone at once and download them as ZIP files.
-* **Email**: send each recipient their certificate, with your own templates, a background queue and hourly rate limits.
+* **Email**: send each recipient their certificate, with your own email template, a background queue and hourly rate limits.
 * **Verification**: every certificate gets a serial number and an unguessable verification code. Its QR code opens a public verification page with an "Add to LinkedIn" button.
 * **History, revoke and reissue**: see everything that happened to a certificate, revoke or reinstate it, and reissue a corrected one with the same serial and code.
 * **Search shortcodes**: let students, teachers and schools find and download their own certificates.
@@ -30,7 +30,7 @@ There are no caps on certificates, emails, imports or templates, and nothing in 
 
 = Pro add-on =
 
-An optional, separate **Certificate Generator Pro** plugin adds integrations with other plugins: auto-issue when a course is completed in Tutor LMS, LearnDash, LifterLMS, Sensei or LearnPress, or when a WooCommerce order completes. It also adds a front-end bulk ZIP download for schools, custom font (.ttf) upload, a REST API and priority support. See [plans](https://techlovev.in/certificate-generator/pricing). This plugin works fully without it.
+An optional, separate **Certificate Generator Pro** plugin adds integrations with other plugins: auto-issue when a course is completed in Tutor LMS, LearnDash, LifterLMS, Sensei or LearnPress, or when a WooCommerce order completes. It also adds email automations, WhatsApp delivery, outgoing webhooks, a REST API, email templates per recipient type and per certificate type, scheduled templates that publish on their event date, recipient filters on Bulk Send, Download and Export, editable search-form text, custom share text, a front-end bulk ZIP download for schools, custom font (.ttf) upload and priority support. See [plans](https://techlovev.in/certificate-generator/pricing). This plugin works fully without it.
 
 = Source code =
 
@@ -72,10 +72,12 @@ Email techlovev@gmail.com. Please don't post it in the support forum.
 
 == External services ==
 
-This plugin does not contact any external service by default. It connects to one only when you choose that service as the email transport under **Settings → Email Templates**:
+This plugin does not contact any external service by default. It connects to one only when you turn it on yourself:
 
-* **Sender.net** (`https://api.sender.net`): when Sender.net is selected, each certificate email (recipient address, subject, body and the PDF attachment) is sent through Sender.net's API using your API key. [Terms](https://www.sender.net/terms-of-use/), [Privacy policy](https://www.sender.net/privacy-policy/).
+* **Sender.net** (`https://api.sender.net`): when Sender.net is selected as the email transport under **Settings → Email Templates**, each certificate email (recipient address, subject, body and the PDF attachment) is sent through Sender.net's API using your API key. [Terms](https://www.sender.net/terms-of-service/), [Privacy policy](https://www.sender.net/privacy-policy/).
 * **Mailchimp Transactional / Mandrill** (`https://mandrillapp.com`): when Mandrill is selected, each certificate email (same data as above) is sent through Mandrill's API using your API key. [Terms](https://mailchimp.com/legal/terms/), [Privacy policy](https://www.intuit.com/privacy/statement/).
+
+* **Tech Love V site registry** (`https://tlvapi.techlovev.in/api/sites/ping`): **off until an administrator clicks "Allow"** on the plugin's notice or ticks **Settings → General → Usage data**. Then the plugin sends your site URL and name, the admin email, WordPress, PHP and plugin versions, language, time zone, the number of certificates issued, whether Pro is active, and yes/no for each supported LMS, form and WooCommerce plugin. It sends these when you allow it, once a week, and when the plugin is deactivated. No recipient or certificate data is sent. Unticking the box sends one last request asking us to delete the record. [Privacy policy](https://techlovev.in/privacy).
 
 The **Feedback** page links to Google Forms; nothing is sent unless you open the link and submit the form yourself.
 
@@ -94,6 +96,18 @@ QR codes are generated on your server. Fonts and the analytics chart library (Ch
 4. Public verification page.
 
 == Changelog ==
+
+= 8.0.0 =
+* Changed: four features moved to the Certificate Generator Pro add-on (2.0.0): email templates per recipient type and per certificate type, the Scheduled template status, the Shortcode Text settings tab, and the recipient filter fields on Bulk Send, Download and Export. Free keeps one global email template, Draft / Published / Archived templates, and sends, downloads and exports every record of a type. Saved settings and data are kept, and Pro 2.0.0 uses them unchanged.
+* Changed: text passed to the search shortcodes is escaped before it is shown.
+* Changed: the admin menu icon is now a graduation cap.
+* New: an optional usage ping, off until an administrator clicks Allow (see External services).
+* New: a notice for administrators when an installed Pro add-on is older than 2.0.0.
+* Fixed: CSV export and import no longer log a PHP 8.4+ deprecation for every row.
+* Fixed: PNG and badge images no longer log a PHP 8.5 deprecation.
+* Fixed: Analytics counts each issued certificate once, from the current certificates table, and leaves out template previews and certificates deleted since; "Avg Per Day" keeps its decimal.
+* Fixed: Settings > Clear Cache clears the plugin's current caches (filter lists, page links) and keeps running batches and other plugins' data.
+* Fixed: the Send Test Email field no longer makes Settings scroll sideways on phones.
 
 = 7.10.0 =
 * New: the `certificate_generator_certificates_viewed` action fires when recipients see their certificates on the result page or My Certificates, so add-ons can react to it.
@@ -166,6 +180,9 @@ QR codes are generated on your server. Fonts and the analytics chart library (Ch
 Full history: https://github.com/EshaanManchanda/TLV-Certificate-Generator/blob/main/doc/CHANGELOG.md
 
 == Upgrade Notice ==
+
+= 8.0.0 =
+Per-type and per-certificate-type email templates, scheduled templates, shortcode text and recipient filters moved to the Pro add-on; update Pro to 2.0.0. Saved settings are kept.
 
 = 7.10.0 =
 Adds a hook for when recipients view their certificates. No changes to your settings.

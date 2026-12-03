@@ -19,7 +19,12 @@ Free never calls Pro code. Pro plugs in only through these hooks:
 | `certificate_generator_fonts_page_message` (filter) / `certificate_generator_fonts_page_upload_card` (action) | `src/Admin/Pages/FontsPage.php` | `.ttf` upload form and handler |
 | `certificate_generator_feature_flags` (filter) | `certificate_generator_feature_flags()` in `certificate-generator.php` | Adds the six integration toggles to **Settings → Features** |
 | `certificate_generator_admin_menu_integrations` (action) | admin menu in `certificate-generator.php` | Adds the LMS / WooCommerce mapping pages |
-| `CG_PRO_VERSION` (constant) | `certificate-generator.php` | Hides the "Pro add-on" link on the Plugins screen |
+| `certificate_generator_shortcode_text` (filter) | `includes/Services/certificate-search.php` (search-form labels, escaped after the filter) | Sitewide defaults from the **Shortcode Text** tab |
+| `certificate_generator_email_template` (filter) | `certificate_generator_send_email()` in `includes/Email/functions.php` | Templates per recipient type and per certificate type (`wp_cg_email_templates`) |
+| `certificate_generator_settings_tab_content_after` (action) | `includes/Admin/settings.php`, after a built-in tab's content | The per-type and per-certificate-type template cards under **Email Templates** |
+| `certificate_generator_template_statuses` (filter) / `certificate_generator_template_validation_errors` (filter) | `src/Admin/Pages/TemplatesPage.php` | Adds the **Scheduled** status and its Event Date rule |
+| `certificate_generator_recipient_filter_fields` (action, context `bulk_send` / `download` / `export`) | `includes/Admin/bulk-email.php`, `cert-download-admin.php`, `includes/Services/bulk-export.php` | School / certificate type / source dropdowns (the filter engine stays in Free) |
+| `CG_PRO_VERSION` (constant) | `certificate-generator.php`, `includes/Admin/addon-version-notice.php` | Hides the "Pro add-on" link on the Plugins screen; below 2.0.0 Free shows administrators a dismissible notice to update the add-on |
 
 Lifecycle actions, used by Pro webhooks (each one fires at the single function every path goes through):
 
@@ -39,6 +44,8 @@ Lifecycle actions, used by Pro webhooks (each one fires at the single function e
 | `certificate_generator_job_finished` | `array $summary` (id, status, total, done, failed, …) | `Jobs::process()` when a bulk job ends (again after a retry) |
 
 **Bulk jobs** (`src/Services/Jobs.php`, table `wp_cg_jobs`, cron hook `certificate_generator_job_batch`): admin Generate, WP-CLI and Pro's REST `/jobs` create jobs over recipient ids; each WP-Cron event runs 25 items through `certificate_generator_generate_for_row()` (`includes/Services/recipients.php`) and schedules the next. One worker per job (`add_option()` lock `certificate_generator_job_lock_{id}`, expires after 15 min); progress is saved after every item; the hourly `certificate_generator_publish_scheduled_templates` event reschedules stalled jobs, and the Bulk Jobs progress page runs a batch on each poll. Import runs are `type = import` rows in the same table, with per-row history in `wp_cg_import_items` (`includes/Services/import-history.php`).
+
+**Usage ping** (`includes/Admin/usage-optin.php`): the plugin's only call home, sent only when the option `certificate_generator_usage_optin` is `yes`, which an admin sets from the notice or Settings → General. It posts `certificate_generator_usage_data()` to `CERTIFICATE_GENERATOR_USAGE_ENDPOINT` (filter `certificate_generator_usage_endpoint`) on opt-in and plugin activation, weekly (cron `certificate_generator_usage_ping`) and on deactivation. Switching the option off sends a final `optout` request, and the server deletes the record. When the payload changes, update readme `== External services ==` and `certificate_generator_usage_description()` too.
 
 Pro features check `CG_License_Manager::is_pro()` (true for Pro and Business). The tables Pro features use (`wp_cg_lms_course_map`, `wp_cg_lms_tracks`, `wp_cg_lms_track_courses`, `wp_cg_custom_fonts`) are created by Free (`src/Database/CustomTables.php`), so their data survives if the add-on is deactivated. Uploaded fonts keep rendering in Free.
 
@@ -139,7 +146,7 @@ Both bundled PDF libraries are exempt from the WordPress coding-standard checks 
 | 4 | `includes/Services/certificate-search.php` (~3,500 lines) | The core — FPDF subclass, PDF pipeline, template selection, search shortcodes |
 | 5 | `src/Database/CustomTables.php` | Single source of truth for the SQL schema |
 | 6 | `includes/Core/post-types.php` (~2,500 lines) | Legacy meta boxes, ACF field groups, CPT↔SQL sync |
-| 7 | `includes/Admin/settings.php` (~2,300 lines) | Settings UI — email/SMTP, email templates, Features; `certificate_generator_settings_tabs` for add-on tabs |
+| 7 | `includes/Admin/settings.php` | Settings UI — email/SMTP, the email template, Features; `certificate_generator_settings_tabs` and `_settings_tab_content_after` for add-on tabs |
 | 8 | `includes/Email/functions.php` + `src/Email/Mailer.php` | Send logic and the Mailer/Transport abstraction |
 | 9 | `src/Services/SerialNumberService.php` + `VerificationCodeService.php` | Public `/verify/{code or serial}` REST route; verification codes |
 | 10 | `includes/Services/bulk-import.php` | `certificate_generator_import_entities()` (per-entity config) + `certificate_generator_import_run()` (the one import pipeline, dry run = the check step) + `CertificateGenerator_Import_Writer` |

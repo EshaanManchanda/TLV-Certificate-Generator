@@ -1,6 +1,6 @@
 {
   "source": "https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/",
-  "checked_against": "2026-10-09",
+  "checked_against": "2026-12-02",
   "prefix": {
     "functions": "certificate_generator_",
     "classes": "CertificateGenerator",
@@ -111,7 +111,7 @@
         {
           "id": "no_tracking_code",
           "type": "automated",
-          "description": "No analytics/telemetry endpoints or usage reporting in shipped code."
+          "description": "No third-party analytics/telemetry; the only usage report (our site registry) must sit behind certificate_generator_usage_allowed() opt-in."
         }
       ]
     },
@@ -146,7 +146,7 @@
     },
     {
       "id": "G10",
-      "title": "Plugins may not embed external links or credits on the public site without explicit permission",
+      "title": "Plugins may not embed external links or credits on the public site without explicitly asking the user's permission",
       "summary": "\"Powered by\" credits must be opt-in and off by default.",
       "checks": [
         {

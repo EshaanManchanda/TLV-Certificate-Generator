@@ -73,7 +73,7 @@ class CertificateGenerator_Analytics_Dashboard {
 				certificate_generator_ui_stat( 'With Serial Number', $stats['with_serial'] );
 				certificate_generator_ui_stat( 'Expiring in 30 Days', $stats['expiring_soon'], '', $stats['expiring_soon'] ? 'warn' : '' );
 				certificate_generator_ui_stat( 'Expired', $stats['expired'], '', $stats['expired'] ? 'bad' : '' );
-				certificate_generator_ui_stat( 'Avg Per Day (30d)', (string) $stats['avg_per_day'] );
+				certificate_generator_ui_stat( 'Avg Per Day (30d)', $stats['avg_per_day'] );
 				?>
 			</div>
 
@@ -105,12 +105,41 @@ class CertificateGenerator_Analytics_Dashboard {
 		<?php
 	}
 
-	public function get_overview_stats() {
-		global $wpdb;
-		$table_name   = $wpdb->prefix . 'certificate_generator';
-		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name;
+	/**
+	 * One key per issued certificate: older versions added a row each time a certificate was generated again, so
+	 * rows that share a serial number count once. Rows without a serial count one each.
+	 */
+	private const ONE_PER_CERTIFICATE = "COALESCE(NULLIF(serial_number, ''), CONCAT('#', id))";
 
-		if ( ! $table_exists ) {
+	/** Previews are drawn for the template editor, not issued. */
+	private const ISSUED = "(generated_via IS NULL OR generated_via <> 'preview')";
+
+	/**
+	 * The certificates table, or '' when it doesn't exist yet. Counts come from wp_cg_certificates, where
+	 * certificates are issued, revoked and deleted; the older wp_certificate_generator log keeps rows that were
+	 * deleted since, so it over-counts.
+	 */
+	private function certificates_table(): string {
+		$tables = \CertificateGenerator\Database\CustomTables::instance();
+		return $tables->table_exists( 'certificates' ) ? $tables->get_table( 'certificates' ) : '';
+	}
+
+	/** Issued certificates matching $where (a fragment with %s placeholders filled from $args). */
+	private function count_certificates( string $table, string $where = '1=1', array $args = array() ): int {
+		global $wpdb;
+		$sql = 'SELECT COUNT(DISTINCT ' . self::ONE_PER_CERTIFICATE . ") FROM $table WHERE " . self::ISSUED . " AND ( $where )";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from CustomTables, fixed fragments; values go through prepare()
+		return (int) $wpdb->get_var( $args ? $wpdb->prepare( $sql, ...$args ) : $sql );
+	}
+
+	/** current_time( 'mysql' ) moved by $days. */
+	private function days_from_now( int $days ): string {
+		return gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) ) + $days * DAY_IN_SECONDS );
+	}
+
+	public function get_overview_stats() {
+		$table = $this->certificates_table();
+		if ( '' === $table ) {
 			return array(
 				'total_certificates' => 0,
 				'issued_this_month'  => 0,
@@ -121,58 +150,23 @@ class CertificateGenerator_Analytics_Dashboard {
 			);
 		}
 
-		$total = $wpdb->get_var( "SELECT COUNT(*) FROM $table_name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-
-		$issued_this_month = $wpdb->get_var( "SELECT COUNT(*) FROM $table_name WHERE issued_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-
-		$with_serial = $wpdb->get_var( "SELECT COUNT(*) FROM $table_name WHERE serial_number IS NOT NULL AND serial_number != ''" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-		$expiring_soon = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM $table_name WHERE expires_at IS NOT NULL AND expires_at BETWEEN %s AND DATE_ADD(%s, INTERVAL 30 DAY)",
-				current_time( 'mysql' ),
-				current_time( 'mysql' )
-			)
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-		$expired = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM $table_name WHERE expires_at IS NOT NULL AND expires_at < %s",
-				current_time( 'mysql' )
-			)
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-		$last_30_days = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM $table_name WHERE issued_at >= DATE_SUB(%s, INTERVAL 30 DAY)",
-				current_time( 'mysql' )
-			)
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		$avg_per_day = round( $last_30_days / 30, 1 );
+		$now          = current_time( 'mysql' );
+		$last_30_days = $this->count_certificates( $table, 'issued_at >= %s', array( $this->days_from_now( -30 ) ) );
 
 		return array(
-			'total_certificates' => (int) $total,
-			'issued_this_month'  => (int) $issued_this_month,
-			'with_serial'        => (int) $with_serial,
-			'expiring_soon'      => (int) $expiring_soon,
-			'expired'            => (int) $expired,
-			'avg_per_day'        => $avg_per_day,
+			'total_certificates' => $this->count_certificates( $table ),
+			'issued_this_month'  => $this->count_certificates( $table, 'issued_at >= %s', array( current_time( 'Y-m-01 00:00:00' ) ) ),
+			'with_serial'        => $this->count_certificates( $table, "serial_number IS NOT NULL AND serial_number <> ''" ),
+			'expiring_soon'      => $this->count_certificates( $table, 'expires_at IS NOT NULL AND expires_at BETWEEN %s AND %s', array( $now, $this->days_from_now( 30 ) ) ),
+			'expired'            => $this->count_certificates( $table, 'expires_at IS NOT NULL AND expires_at < %s', array( $now ) ),
+			'avg_per_day'        => round( $last_30_days / 30, 1 ),
 		);
 	}
 
 	public function get_chart_data() {
 		global $wpdb;
-		$table_name   = $wpdb->prefix . 'certificate_generator';
-		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name;
-
-		if ( ! $table_exists ) {
+		$table = $this->certificates_table();
+		if ( '' === $table ) {
 			return array(
 				'issuance_over_time' => array(),
 				'by_type'            => array(),
@@ -181,72 +175,45 @@ class CertificateGenerator_Analytics_Dashboard {
 			);
 		}
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
+		$count  = 'COUNT(DISTINCT ' . self::ONE_PER_CERTIFICATE . ')';
+		$issued = self::ISSUED;
+		$now    = current_time( 'mysql' );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- table from CustomTables and fixed fragments; no user input
 		$issuance_over_time = $wpdb->get_results(
-			"SELECT DATE(issued_at) as date, COUNT(*) as count 
-             FROM $table_name 
-             WHERE issued_at IS NOT NULL 
-             GROUP BY DATE(issued_at) 
-             ORDER BY date DESC 
-             LIMIT 90",
+			"SELECT DATE(issued_at) AS date, $count AS count FROM $table
+			 WHERE $issued AND issued_at IS NOT NULL
+			 GROUP BY DATE(issued_at) ORDER BY date DESC LIMIT 90",
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
 		$by_type = $wpdb->get_results(
-			"SELECT certificate_type, COUNT(*) as count
-             FROM $table_name
-             WHERE certificate_type IS NOT NULL AND certificate_type != ''
-             GROUP BY certificate_type
-             ORDER BY count DESC
-             LIMIT 10",
+			"SELECT certificate_type, $count AS count FROM $table
+			 WHERE $issued AND certificate_type IS NOT NULL AND certificate_type <> ''
+			 GROUP BY certificate_type ORDER BY count DESC LIMIT 10",
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
 		$by_method = $wpdb->get_results(
-			"SELECT generated_via, COUNT(*) as count 
-             FROM $table_name 
-             WHERE generated_via IS NOT NULL 
-             GROUP BY generated_via",
+			"SELECT generated_via, $count AS count FROM $table
+			 WHERE $issued AND generated_via IS NOT NULL
+			 GROUP BY generated_via",
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
 		$expiration_status = array(
 			array(
 				'status' => 'Valid',
-				'count'  => (int) $wpdb->get_var(
-					$wpdb->prepare(
-						"SELECT COUNT(*) FROM $table_name WHERE expires_at IS NULL OR expires_at > %s",
-						current_time( 'mysql' )
-					)
-				),
+				'count'  => $this->count_certificates( $table, 'expires_at IS NULL OR expires_at > %s', array( $now ) ),
 			),
 			array(
 				'status' => 'Expiring Soon (30d)',
-				'count'  => (int) $wpdb->get_var(
-					$wpdb->prepare(
-						"SELECT COUNT(*) FROM $table_name WHERE expires_at BETWEEN %s AND DATE_ADD(%s, INTERVAL 30 DAY)",
-						current_time( 'mysql' ),
-						current_time( 'mysql' )
-					)
-				),
+				'count'  => $this->count_certificates( $table, 'expires_at BETWEEN %s AND %s', array( $now, $this->days_from_now( 30 ) ) ),
 			),
 			array(
 				'status' => 'Expired',
-				'count'  => (int) $wpdb->get_var(
-					$wpdb->prepare(
-						"SELECT COUNT(*) FROM $table_name WHERE expires_at IS NOT NULL AND expires_at < %s",
-						current_time( 'mysql' )
-					)
-				),
+				'count'  => $this->count_certificates( $table, 'expires_at IS NOT NULL AND expires_at < %s', array( $now ) ),
 			),
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return array(
 			'issuance_over_time' => $issuance_over_time,
@@ -274,21 +241,23 @@ class CertificateGenerator_Analytics_Dashboard {
 		}
 
 		global $wpdb;
-		$table_name   = $wpdb->prefix . 'certificate_generator';
-		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name;
-
-		if ( ! $table_exists ) {
+		$table_name = $this->certificates_table();
+		if ( '' === $table_name ) {
 			wp_die( esc_html__( 'No certificate data available to export.', 'certificate-generator' ) );
 		}
+		$one    = self::ONE_PER_CERTIFICATE;
+		$issued = self::ISSUED;
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
+		// One row per certificate (the first row of a serial that has several), previews left out.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- table from CustomTables and fixed fragments; no user input
 		$results = $wpdb->get_results(
-			"SELECT id, student_name, serial_number, issued_at, expires_at, created_at
+			"SELECT id, recipient_name AS student_name, serial_number, issued_at, expires_at, created_at
              FROM $table_name
+             WHERE id IN ( SELECT MIN(id) FROM $table_name WHERE $issued GROUP BY $one )
              ORDER BY expires_at IS NULL, expires_at ASC",
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
 		header( 'Content-Type: text/csv' );
 		header( 'Content-Disposition: attachment; filename="certificate_expiration_report_' . gmdate( 'd-m-Y' ) . '.csv"' );
@@ -336,23 +305,23 @@ class CertificateGenerator_Analytics_Dashboard {
 		}
 
 		global $wpdb;
-		$table_name   = $wpdb->prefix . 'certificate_generator';
-		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name;
-
-		if ( ! $table_exists ) {
+		$table_name = $this->certificates_table();
+		if ( '' === $table_name ) {
 			wp_die( esc_html__( 'No certificate data available to export.', 'certificate-generator' ) );
 		}
+		$one    = self::ONE_PER_CERTIFICATE;
+		$issued = self::ISSUED;
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- table from CustomTables and fixed fragments; no user input
 		$results = $wpdb->get_results(
-			"SELECT DATE_FORMAT(issued_at, '%m-%Y') as month, COUNT(*) as count
+			"SELECT DATE_FORMAT(issued_at, '%m-%Y') as month, COUNT(DISTINCT $one) as count
              FROM $table_name
-             WHERE issued_at IS NOT NULL
+             WHERE $issued AND issued_at IS NOT NULL
              GROUP BY DATE_FORMAT(issued_at, '%Y-%m')
              ORDER BY DATE_FORMAT(issued_at, '%Y-%m') DESC",
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
 		header( 'Content-Type: text/csv' );
 		header( 'Content-Disposition: attachment; filename="certificate_monthly_report_' . gmdate( 'd-m-Y' ) . '.csv"' );

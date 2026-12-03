@@ -196,5 +196,7 @@ function certificate_generator_fputcsv( $handle, array $row ) {
 			$row[ $i ] = "'" . $cell;
 		}
 	}
-	return fputcsv( $handle, $row );
+	// Separator, enclosure and escape spelled out (the values PHP has always defaulted to): PHP 8.4 deprecates
+	// leaving the escape character to its default, which logged a notice for every row of every export.
+	return fputcsv( $handle, $row, ',', '"', '\\' );
 }

@@ -180,7 +180,7 @@ class PngGenerator {
 
 		// GD draws letter by letter: Indic and Arabic text would lose its conjuncts and joins. Give the PDF instead.
 		if ( MpdfCanvas::needs_shaping( array_intersect_key( $post_data, $field_positions ) ) && function_exists( 'certificate_generator_generate_certificate_pdf' ) ) {
-			imagedestroy( $canvas );
+			unset( $canvas ); // frees the GD image (imagedestroy() is a no-op since PHP 8.0 and deprecated in 8.5)
 			\certificate_generator_debug_log( "PngGenerator: post $post_id has text that needs shaping — returning the PDF instead of a PNG." );
 			$pdf = \certificate_generator_generate_certificate_pdf( $post_id, $requested_fields, $student_data );
 			return is_string( $pdf ) && '' !== $pdf ? $pdf : null;
@@ -218,7 +218,7 @@ class PngGenerator {
 							? (float) $position['height'] * $px_per_mm
 							: $w_px * ( imagesy( $overlay ) / max( 1, imagesx( $overlay ) ) );
 						imagecopyresampled( $canvas, $overlay, (int) $px_x, (int) $px_y, 0, 0, (int) $w_px, (int) $h_px, imagesx( $overlay ), imagesy( $overlay ) );
-						imagedestroy( $overlay );
+						unset( $overlay ); // frees the GD image (imagedestroy() is a no-op since PHP 8.0 and deprecated in 8.5)
 					}
 				}
 				continue;
@@ -270,7 +270,7 @@ class PngGenerator {
 		$filepath   = $upload_dir['path'] . '/' . $filename;
 
 		$saved = imagepng( $canvas, $filepath );
-		imagedestroy( $canvas );
+		unset( $canvas ); // frees the GD image (imagedestroy() is a no-op since PHP 8.0 and deprecated in 8.5)
 
 		if ( ! $saved ) {
 			return null;
@@ -314,7 +314,7 @@ class PngGenerator {
 	private static function resize_to( $image, int $width, int $height ) {
 		$resized = imagecreatetruecolor( $width, $height );
 		imagecopyresampled( $resized, $image, 0, 0, 0, 0, $width, $height, imagesx( $image ), imagesy( $image ) );
-		imagedestroy( $image );
+		unset( $image ); // frees the GD image (imagedestroy() is a no-op since PHP 8.0 and deprecated in 8.5)
 		return $resized;
 	}
 
@@ -340,7 +340,7 @@ class PngGenerator {
 		$qr_img       = $qr_path ? self::load_image( $qr_path ) : null;
 		if ( $qr_img ) {
 			imagecopyresampled( $canvas, $qr_img, (int) $x, (int) $y, 0, 0, $size_px, $size_px, imagesx( $qr_img ), imagesy( $qr_img ) );
-			imagedestroy( $qr_img );
+			unset( $qr_img ); // frees the GD image (imagedestroy() is a no-op since PHP 8.0 and deprecated in 8.5)
 		}
 	}
 }

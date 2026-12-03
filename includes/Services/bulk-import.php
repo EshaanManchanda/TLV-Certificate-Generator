@@ -671,7 +671,7 @@ function certificate_generator_import_open( string $file ) {
 /** @return array{0: array, 1: int} The first non-empty row (trimmed) and its CSV row number. */
 function certificate_generator_import_read_header( $handle, string $delimiter ): array {
 	$line = 0;
-	while ( ( $row = fgetcsv( $handle, 0, $delimiter ) ) !== false ) {
+	while ( ( $row = fgetcsv( $handle, 0, $delimiter, '"', '\\' ) ) !== false ) {
 		++$line;
 		if ( array_filter( $row, fn( $v ) => null !== $v && '' !== $v ) ) {
 			return array( array_map( fn( $v ) => trim( (string) $v ), $row ), $line );
@@ -864,7 +864,7 @@ function certificate_generator_import_run( string $entity, string $file, array $
 	);
 	if ( $result['missing'] ) {
 		// Nothing can be imported yet; still read the dates so the check step can ask for their order.
-		while ( in_array( 'issue_date', $map, true ) && ( $data = fgetcsv( $handle, 0, $opened['delimiter'] ) ) !== false ) {
+		while ( in_array( 'issue_date', $map, true ) && ( $data = fgetcsv( $handle, 0, $opened['delimiter'], '"', '\\' ) ) !== false ) {
 			$row = certificate_generator_import_read_row( $data, $map );
 			if ( is_array( $row ) ) {
 				$result['dates'][] = $row['issue_date'];
@@ -897,7 +897,7 @@ function certificate_generator_import_run( string $entity, string $file, array $
 		'schools'    => array(),
 		'registered' => array(),
 	);
-	while ( ( $data = fgetcsv( $handle, 0, $opened['delimiter'] ) ) !== false ) {
+	while ( ( $data = fgetcsv( $handle, 0, $opened['delimiter'], '"', '\\' ) ) !== false ) {
 		++$line;
 		if ( $writer->done_earlier( $line ) || ! array_filter( $data, fn( $v ) => null !== $v && '' !== $v ) ) {
 			continue;
@@ -1331,7 +1331,7 @@ function certificate_generator_bulk_import_certificates() {
 
 				// Read the first row as the header, skip empty lines
 				$header = false;
-				while ( ( $row = fgetcsv( $handle, 0, ',' ) ) !== false ) {
+				while ( ( $row = fgetcsv( $handle, 0, ',', '"', '\\' ) ) !== false ) {
 					// Skip empty rows (rows with only null or empty values)
 					if ( array_filter(
 						$row,
@@ -1450,7 +1450,7 @@ function certificate_generator_bulk_import_certificates() {
 
 				// Process each row
 				$imported_count      = 0;
-				while ( ( $data = fgetcsv( $handle, 0, ',' ) ) !== false ) {
+				while ( ( $data = fgetcsv( $handle, 0, ',', '"', '\\' ) ) !== false ) {
 					// Skip empty rows
 					if ( ! array_filter(
 						$data,

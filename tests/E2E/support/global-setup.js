@@ -20,7 +20,7 @@ const STATE = path.join(AUTH_DIR, 'state.json');
 const SNAPSHOT_OPTIONS = [
 	'cg_plan', 'certificate_generator_feature_toggles', 'certificate_generator_serial_prefix', 'certificate_generator_serial_length', 'certificate_generator_serial_suffix',
 	'certificate_generator_serial_reset_period', 'certificate_generator_serial_include_date', 'wp_mail_smtp', 'certificate_generator_email_transport',
-	'certificate_generator_keep_data_on_uninstall', 'certificate_generator_settings_email',
+	'certificate_generator_keep_data_on_uninstall', 'certificate_generator_settings_email', 'certificate_generator_usage_optin',
 ];
 
 function storageState(baseURL, login) {
@@ -61,6 +61,10 @@ module.exports = async (config) => {
 	} else {
 		console.warn('[e2e] No Mailpit found — email specs will skip and mail settings are left untouched.');
 	}
+
+	// Hide the usage opt-in notice during the run (screenshots, notice assertions). Only when unset:
+	// flipping a real "yes" to "no" would send an opt-out ping. Teardown restores the snapshot.
+	wp.wpEval(`if ('' === get_option('certificate_generator_usage_optin', '')) update_option('certificate_generator_usage_optin', 'no'); echo 1;`);
 
 	console.log('[e2e] removed leftovers:', JSON.stringify(wp.cleanupE2E()));
 	await mail.clearE2E();

@@ -327,6 +327,10 @@ final class GuidelineScanner {
 			if ( preg_match( '/google-analytics\.com|googletagmanager|mixpanel|segment\.io|telemetry|usage_tracking|track_usage|heartbeat_report/i', $this->files[ $file ], $m ) ) {
 				$v[] = "$file: tracking reference '{$m[0]}'";
 			}
+			// Our own site registry is allowed only behind the explicit opt-in.
+			if ( false !== stripos( $this->files[ $file ], 'techlovev.in/api' ) && false === strpos( $this->files[ $file ], 'certificate_generator_usage_allowed()' ) ) {
+				$v[] = "$file: calls techlovev.in without the certificate_generator_usage_allowed() opt-in gate";
+			}
 		}
 		return $v;
 	}

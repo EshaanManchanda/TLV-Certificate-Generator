@@ -68,7 +68,7 @@ and usage analytics.
   background with progress, failed items and retry (see [Bulk generation jobs](#bulk-generation-jobs)).
 - **Diagnostics and WP-CLI** — a checks page with fixes, and `wp certificate-generator` commands
   (see [Diagnostics](#diagnostics) and [WP-CLI](#wp-cli)).
-- **Bulk email sending** — filter by school/certificate type/source, background queue
+- **Bulk email sending** — recipients and email status (the Pro add-on adds school / certificate type / source filters), background queue
   processing, automatic ZIP bundling when a recipient has multiple certificates, configurable
   rate limits, retry with exponential backoff.
 - **Email logs & analytics** — per-send delivery status, dashboard charts, breakdown by
@@ -153,7 +153,7 @@ Hide it with **Hide checklist**; **Documentation → Getting Started** shows it 
 4. **Add records** — go to **Students / Teachers / Schools** and add one manually, or use
    **Bulk Import** with one of the sample CSVs (required columns: `student_name`, `email`,
    `school_name`, `certificate_type`, `issue_date`).
-5. **Issue your first certificate** — go to **Bulk Send**, filter by school / certificate type,
+5. **Issue your first certificate** — go to **Bulk Send**, choose the recipients,
    and click *Send Certificates*.
 6. **Verify a certificate** — scan its QR code or enter its code on the verification page.
 
@@ -545,8 +545,9 @@ template. When one email covers several certificates, the tags use the first one
 ### Sending bulk emails
 
 1. Go to **Certificate Generator → Bulk Send**.
-2. Filter by *School*, *Certificate Type*, *Source* (which CSV batch / LMS origin a record came
-   from), or *Post Type*.
+2. Choose the recipients (students, teachers or schools) and the email status. With the Pro add-on
+   you can also filter by *School*, *Certificate Type* or *Source* (which CSV batch / LMS origin a
+   record came from).
 3. Preview the recipient list.
 4. Leave *Skip already sent* checked (default) to avoid duplicate sends.
 5. Click **Send Certificates** — processing happens via a background queue, so the page doesn't
@@ -590,9 +591,9 @@ text, and help text on a specific page:
 [certificate_generator_student_search title="Custom Title" subtitle="Custom subtitle" button_text="Find Mine" help_text="Custom help text"]
 ```
 
-To set a sitewide default instead of editing every page, use
-**Settings → Shortcode Text**. Resolution order: shortcode attribute → sitewide setting →
-built-in default.
+The text is shown as plain text (HTML is escaped). For a sitewide default, the Pro add-on has a
+**Settings → Shortcode Text** tab (or use the `certificate_generator_shortcode_text` filter).
+Resolution order: shortcode attribute → sitewide default → built-in default.
 
 Drop any shortcode into a page/post via the block or classic editor, or via `do_shortcode()` in
 a template.

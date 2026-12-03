@@ -25,7 +25,7 @@ section number and what you saw (a screenshot helps). Automated tests are covere
 ---
 
 ## 1. Activation & upgrade
-- [ ] Deactivate and reactivate the plugin: no errors, and the **Certificate Generator** menu appears with an award icon.
+- [ ] Deactivate and reactivate the plugin: no errors, and the **Certificate Generator** menu appears with a graduation-cap icon.
 - [ ] **Tools / Migration page** (under Advanced, if shown) reports the DB version as **012**, with nothing pending.
 - [ ] Reload any admin page twice: no "database error" notices and nothing new in `debug.log`.
 

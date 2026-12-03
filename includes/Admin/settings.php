@@ -114,20 +114,6 @@ function certificate_generator_settings_init() {
 		'certificate_generator_email_templates_section'
 	);
 
-	// Add email template settings for each post type
-	$post_types = array( 'students', 'teachers', 'schools' );
-
-	foreach ( $post_types as $post_type ) {
-		add_settings_field(
-			'certificate_generator_' . $post_type . '_email_template',
-			/* translators: %s: recipient type, e.g. Students */ sprintf( __( '%s Email Template', 'certificate-generator' ), ucfirst( $post_type ) ),
-			'certificate_generator_email_template_render',
-			'certificate_generator_settings',
-			'certificate_generator_email_templates_section',
-			array( 'post_type' => $post_type )
-		);
-	}
-
 	// Add Rate Limit Settings Section
 	add_settings_section(
 		'certificate_generator_rate_limit_section',
@@ -216,28 +202,6 @@ function certificate_generator_sanitize_settings( $input ) {
 			$output['email_logo'] = esc_url_raw( $input['email_logo'] );
 		}
 
-		// Email template fields for each post type
-		$post_types = array( 'students', 'teachers', 'schools' );
-		foreach ( $post_types as $post_type ) {
-			$prefix = $post_type . '_email_';
-
-			foreach ( array( 'subject', 'title', 'reply_to', 'cc', 'bcc' ) as $field ) {
-				$key = $prefix . $field;
-				if ( isset( $input[ $key ] ) ) {
-					$output[ $key ] = sanitize_text_field( $input[ $key ] );
-				}
-			}
-
-			$message_key = $prefix . 'message';
-			if ( isset( $input[ $message_key ] ) ) {
-				$output[ $message_key ] = wp_kses_post( $input[ $message_key ] );
-			}
-
-			// Checkbox: always set for this tab
-			$checkbox_key            = $prefix . 'attach_certificate';
-			$output[ $checkbox_key ] = isset( $input[ $checkbox_key ] ) ? '1' : '0';
-		}
-
 		// SMTP settings
 		foreach ( array( 'host', 'port', 'username', 'password', 'encryption' ) as $smtp_field ) {
 			$key = 'smtp_' . $smtp_field;
@@ -309,97 +273,6 @@ function certificate_generator_email_logo_render() {
 	<?php
 }
 
-// Render email template fields
-function certificate_generator_email_template_render( $args ) {
-	$post_type = $args['post_type'];
-	$options   = get_option( 'certificate_generator_settings_email' );
-	$prefix    = $post_type . '_email_';
-
-	$fields = array(
-		'subject'            => array(
-			'label'   => __( 'Email Subject', 'certificate-generator' ),
-			'type'    => 'text',
-			'default' => sprintf( /* translators: %s: recipient type, e.g. Student */ __( 'Your %s Certificate', 'certificate-generator' ), ucfirst( rtrim( $post_type, 's' ) ) ),
-			'desc'    => __( 'Subject line for the email', 'certificate-generator' ),
-		),
-		'title'              => array(
-			'label'   => __( 'Email Title', 'certificate-generator' ),
-			'type'    => 'text',
-			'default' => sprintf( /* translators: %s: recipient type, e.g. Student */ __( 'Your %s Certificate is Ready', 'certificate-generator' ), ucfirst( rtrim( $post_type, 's' ) ) ),
-			'desc'    => __( 'Title displayed at the top of the email', 'certificate-generator' ),
-		),
-		'message'            => array(
-			'label'   => __( 'Email Message', 'certificate-generator' ),
-			'type'    => 'textarea',
-			'default' => sprintf( /* translators: %s: recipient type, e.g. student */ __( 'Dear {name},\n\nPlease find attached your %s certificate.\n\nThank you!', 'certificate-generator' ), rtrim( $post_type, 's' ) ),
-			'desc'    => __( 'Message body. Available placeholders: {name} (recipient name), {certificate_title} (certificate type), {result_link} (result page URL), {zip_link} (ZIP download URL if available), {certificate_count} (number of certificates), {email} (recipient email), {serial_number}, {verification_code}, {certificate_link} (verify page opened on the certificate)', 'certificate-generator' ),
-		),
-		'attach_certificate' => array(
-			'label'   => __( 'Attach Certificate', 'certificate-generator' ),
-			'type'    => 'checkbox',
-			'default' => '1',
-			'desc'    => __( 'Attach the generated certificate PDF to the email', 'certificate-generator' ),
-		),
-		'reply_to'           => array(
-			'label'   => __( 'Reply-To Email', 'certificate-generator' ),
-			'type'    => 'email',
-			'default' => '',
-			'desc'    => __( 'Email address for replies (leave blank to use Contact Email)', 'certificate-generator' ),
-		),
-		'cc'                 => array(
-			'label'   => __( 'CC', 'certificate-generator' ),
-			'type'    => 'text',
-			'default' => '',
-			'desc'    => __( 'Carbon copy recipients (comma-separated emails)', 'certificate-generator' ),
-		),
-		'bcc'                => array(
-			'label'   => __( 'BCC', 'certificate-generator' ),
-			'type'    => 'text',
-			'default' => '',
-			'desc'    => __( 'Blind carbon copy recipients (comma-separated emails)', 'certificate-generator' ),
-		),
-	);
-
-	echo '<div class="email-template-section cg-set-box">';
-	echo '<h3>' . esc_html( ucfirst( $post_type ) ) . ' ' . esc_html__( 'Email Template', 'certificate-generator' ) . '</h3>';
-
-	foreach ( $fields as $field => $config ) {
-		$key   = $prefix . $field;
-		$value = isset( $options[ $key ] ) ? $options[ $key ] : $config['default'];
-
-		echo '<div class="email-field cg-mb">';
-		echo '<label class="cg-set-label"><strong>' . esc_html( $config['label'] ) . '</strong></label>';
-
-		if ( $config['type'] === 'textarea' ) {
-			// Use WordPress editor for HTML support
-			wp_editor(
-				$value,
-				'certificate_generator_settings_email_' . $key,
-				array(
-					'textarea_name' => 'certificate_generator_settings_email[' . esc_attr( $key ) . ']',
-					'media_buttons' => false,
-					'textarea_rows' => 4,
-					'teeny'         => true,
-					'tinymce'       => array(
-						'toolbar1' => 'bold,italic,underline,link,unlink,forecolor,backcolor,removeformat',
-						'toolbar2' => '',
-					),
-				)
-			);
-		} elseif ( $config['type'] === 'checkbox' ) {
-			$checked = ! empty( $value ) ? 'checked' : '';
-			echo '<input type="checkbox" name="certificate_generator_settings_email[' . esc_attr( $key ) . ']" value="1" ' . esc_html( $checked ) . '>';
-		} else {
-			echo '<input class="widefat" type="' . esc_attr( $config['type'] ) . '" name="certificate_generator_settings_email[' . esc_attr( $key ) . ']" value="' . esc_attr( $value ) . '">';
-		}
-
-		echo '<p class="description">' . esc_html( $config['desc'] ) . '</p>';
-		echo '</div>';
-	}
-
-	echo '</div>';
-}
-
 // AJAX: send SMTP test email
 add_action(
 	'wp_ajax_certificate_generator_send_smtp_test',
@@ -421,46 +294,6 @@ add_action(
 				'to'   => $to,
 			)
 		);
-	}
-);
-
-// AJAX: publish a single scheduled/draft template immediately.
-add_action(
-	'wp_ajax_certificate_generator_publish_template_now',
-	function () {
-		check_ajax_referer( 'certificate_generator_publish_template_now', 'nonce' );
-		if ( ! current_user_can( 'certificate_generator_manage_templates' ) ) {
-			wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
-		}
-
-		$id = absint( $_POST['template_id'] ?? 0 );
-		if ( ! $id ) {
-			wp_send_json_error( array( 'message' => 'Invalid template ID' ) );
-		}
-
-		if ( ! class_exists( '\CertificateGenerator\Database\CustomTables' ) ) {
-			wp_send_json_error( array( 'message' => 'Database layer unavailable' ) );
-		}
-
-		$tables = \CertificateGenerator\Database\CustomTables::instance();
-		$table  = $tables->get_table( 'certificate_templates' );
-
-		$updated = $GLOBALS['wpdb']->update(
-			$table,
-			array(
-				'status'     => 'published',
-				'updated_at' => current_time( 'mysql' ),
-			),
-			array( 'id' => $id ),
-			array( '%s', '%s' ),
-			array( '%d' )
-		);
-
-		if ( $updated === false ) {
-			wp_send_json_error( array( 'message' => 'DB update failed' ) );
-		}
-
-		wp_send_json_success( array( 'id' => $id ) );
 	}
 );
 
@@ -728,44 +561,47 @@ function certificate_generator_clear_cache_ajax() {
 	}
 }
 
+/**
+ * Deletes the plugin's cache transients: filter dropdown lists, the cached result / verify page URLs and the
+ * one-off admin notice flags, plus names used before 7.6.0 (Migration010 renamed them) that an old site may
+ * still hold. State that only looks like cache is kept: Bulk Send batches (certificate_generator_batch_*),
+ * download jobs and locks, import resume points, rate limits and analytics counters.
+ */
+function certificate_generator_clear_cache_transients(): void {
+	global $wpdb;
+
+	if ( function_exists( 'certificate_generator_flush_filter_caches' ) ) {
+		certificate_generator_flush_filter_caches();
+	}
+	foreach ( array( 'certificate_generator_result_page_url', 'certificate_generator_verify_page_url', 'certificate_generator_duplicate_template_warning', 'cg_duplicate_template_warning' ) as $name ) {
+		delete_transient( $name );
+	}
+
+	$prefixes = array(
+		'certificate_generator_event_date_invalid_',
+		// Before 7.6.0:
+		'cert_search_',
+		'cg_unique_',
+		'certificate_progress_',
+		'cert_batch_',
+		'cg_event_date_invalid_',
+	);
+	foreach ( $prefixes as $prefix ) {
+		// esc_like(): "_" in these names is a literal, not LIKE's one-character wildcard.
+		$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( '_transient_' . $prefix ) . '%' ) );
+		foreach ( $names as $option_name ) {
+			delete_transient( substr( $option_name, strlen( '_transient_' ) ) ); // row, timeout row and object cache
+		}
+	}
+}
+
 // Function to clear cache and certificate files
 function certificate_generator_clear_cache() {
 	global $wpdb;
 
 	try {
-		// ── 1. Delete all plugin transients ───────────────────────────────────
-		$transient_patterns = array(
-			'_transient_cert_search_%',
-			'_transient_timeout_cert_search_%',
-			'_transient_cg_unique_%',
-			'_transient_timeout_cg_unique_%',
-			'_transient_cg_duplicate_template_warning',
-			'_transient_timeout_cg_duplicate_template_warning',
-			'_transient_certificate_progress_%',
-			'_transient_timeout_certificate_progress_%',
-			'_transient_cert_batch_%',
-			'_transient_timeout_cert_batch_%',
-			'_transient_cg_event_date_invalid_%',
-			'_transient_timeout_cg_event_date_invalid_%',
-		);
-
-		foreach ( $transient_patterns as $pattern ) {
-			if ( substr( $pattern, -1 ) === '%' ) {
-				$wpdb->query(
-					$wpdb->prepare(
-						"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
-						$pattern
-					)
-				);
-			} else {
-				$wpdb->query(
-					$wpdb->prepare(
-						"DELETE FROM {$wpdb->options} WHERE option_name = %s",
-						$pattern
-					)
-				);
-			}
-		}
+		// ── 1. Delete the plugin's cached data (transients) ────────────────────
+		certificate_generator_clear_cache_transients();
 
 		// ── 2. Delete all files in cg_certificates/ ──────────────────────────
 		$cg_dir = function_exists( 'certificate_generator_certificates_dir' )
@@ -854,11 +690,9 @@ function certificate_generator_settings_page() {
 	$cg_tabs = apply_filters(
 		'certificate_generator_settings_tabs',
 		array(
-			'general'        => __( 'General', 'certificate-generator' ),
-			'templates'      => __( 'Email Templates', 'certificate-generator' ),
-			'scheduling'     => __( 'Scheduling', 'certificate-generator' ),
-			'tools'          => __( 'Tools', 'certificate-generator' ),
-			'shortcode_text' => __( 'Shortcode Text', 'certificate-generator' ),
+			'general'   => __( 'General', 'certificate-generator' ),
+			'templates' => __( 'Email Templates', 'certificate-generator' ),
+			'tools'     => __( 'Tools', 'certificate-generator' ),
 		)
 	);
 
@@ -870,7 +704,7 @@ function certificate_generator_settings_page() {
 		<?php
 		certificate_generator_ui_page_header(
 			__( 'Certificate Generator Settings', 'certificate-generator' ),
-			__( 'Email delivery and templates, scheduling, maintenance tools and shortcode text.', 'certificate-generator' )
+			__( 'Email delivery and templates and maintenance tools.', 'certificate-generator' )
 		);
 		certificate_generator_ui_tabs(
 			$cg_tabs,
@@ -909,6 +743,12 @@ function certificate_generator_settings_page() {
 				<?php submit_button(); ?>
 			</form>
 			<?php certificate_generator_ui_card_close(); ?>
+
+			<?php
+			if ( function_exists( 'certificate_generator_usage_settings_card' ) ) {
+				certificate_generator_usage_settings_card();
+			}
+			?>
 
 			<?php certificate_generator_ui_card_open( __( 'Recipients & sharing', 'certificate-generator' ), array( 'icon' => 'share' ) ); ?>
 			<form action="options.php" method="post">
@@ -1047,21 +887,7 @@ function certificate_generator_settings_page() {
 		<?php elseif ( $active_tab == 'templates' ) : ?>
 			<!-- ── TEMPLATES TAB: Email settings + Rate limits + SMTP status ── -->
 
-			<div class="cg-callout">
-				<strong><?php esc_html_e( 'Template Priority', 'certificate-generator' ); ?></strong>
-				<span class="cg-ml cg-muted">
-					<?php esc_html_e( 'Per-Type Template (Students / Teachers / Schools)', 'certificate-generator' ); ?>
-					<span class="cg-sep-dot">→</span>
-					<?php esc_html_e( 'Global Fallback Template', 'certificate-generator' ); ?>
-					<span class="cg-sep-dot">→</span>
-					<?php esc_html_e( '(empty — send blocked)', 'certificate-generator' ); ?>
-				</span>
-				<p class="cg-hint">
-					<?php esc_html_e( 'Fill in per-type templates below for different emails per recipient type. Leave a per-type field blank to fall back to the Global Fallback Template.', 'certificate-generator' ); ?>
-				</p>
-			</div>
-
-			<?php certificate_generator_ui_card_open( __( 'Per-Type Email Templates', 'certificate-generator' ), array( 'icon' => 'email', 'actions_html' => certificate_generator_ui_badge( __( 'Priority 1 — Overrides Global', 'certificate-generator' ), 'good' ) ) ); ?>
+			<?php certificate_generator_ui_card_open( __( 'Email Sending', 'certificate-generator' ), array( 'icon' => 'email' ) ); ?>
 			<form action="options.php" method="post">
 				<?php settings_fields( 'certificate_generator_settings' ); ?>
 				<?php certificate_generator_email_templates_section_callback(); ?>
@@ -1076,12 +902,6 @@ function certificate_generator_settings_page() {
 						<td><?php certificate_generator_email_logo_render(); ?></td>
 					</tr>
 				</table>
-
-				<?php
-				foreach ( array( 'students', 'teachers', 'schools' ) as $_pt ) {
-					certificate_generator_email_template_render( array( 'post_type' => $_pt ) );
-				}
-				?>
 
 				<h3 class="cg-mt-l"><?php esc_html_e( 'Email Rate Limits', 'certificate-generator' ); ?></h3>
 				<?php certificate_generator_rate_limit_section_callback(); ?>
@@ -1198,12 +1018,7 @@ function certificate_generator_settings_page() {
 					</tr>
 				</table>
 
-				<h3>
-					<?php esc_html_e( 'Global Fallback Template', 'certificate-generator' ); ?>
-					<span class="cg-badge cg-badge--warn cg-ml">
-						<?php esc_html_e( 'Priority 2 — Used when per-type is blank', 'certificate-generator' ); ?>
-					</span>
-				</h3>
+				<h3><?php esc_html_e( 'Email Template', 'certificate-generator' ); ?></h3>
 				<p class="description cg-mb"><?php esc_html_e( 'Placeholders: {name} {certificate_title} {result_link} {serial_number} {verification_code} {certificate_link} {expires_at} {certificate_count} {site_name}. WordPress shortcodes supported.', 'certificate-generator' ); ?></p>
 				<table class="form-table">
 					<tr>
@@ -1304,168 +1119,14 @@ function certificate_generator_settings_page() {
 			<?php certificate_generator_ui_card_close(); ?>
 
 			<?php
-			// ── certificate_type → Email Template mapping ───────────────────────
-			$cg_et_table  = class_exists( '\CertificateGenerator\Database\CustomTables' )
-				? \CertificateGenerator\Database\CustomTables::instance()->get_table( 'email_templates' )
-				: '';
-			$cg_tpl_table = class_exists( '\CertificateGenerator\Database\CustomTables' )
-				? \CertificateGenerator\Database\CustomTables::instance()->get_table( 'certificate_templates' )
-				: '';
-			$cg_et_msg      = '';
-			$cg_et_errors   = array();
-			$cg_et_edit_row = null;
-
-			if ( $cg_et_table && 'POST' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) && isset( $_POST['cg_et_save'] )
-				&& check_admin_referer( 'cg_et_save', 'cg_et_nonce' )
-			) {
-				$cg_et_id   = absint( $_POST['cg_et_id'] ?? 0 );
-				$cg_et_name = sanitize_text_field( wp_unslash( $_POST['cg_et_name'] ?? '' ) );
-				$cg_et_type = sanitize_text_field( wp_unslash( $_POST['cg_et_certificate_type'] ?? '' ) );
-
-				if ( ! $cg_et_name ) {
-					$cg_et_errors[] = __( 'Template name is required.', 'certificate-generator' );
-				}
-				if ( ! $cg_et_type ) {
-					$cg_et_errors[] = __( 'Certificate type is required.', 'certificate-generator' );
-				}
-
-				if ( empty( $cg_et_errors ) ) {
-					$cg_et_data = array(
-						'name'               => $cg_et_name,
-						'certificate_type'   => $cg_et_type,
-						'subject'            => sanitize_text_field( wp_unslash( $_POST['cg_et_subject'] ?? '' ) ),
-						'title'              => sanitize_text_field( wp_unslash( $_POST['cg_et_title'] ?? '' ) ),
-						'message'            => wp_kses_post( wp_unslash( $_POST['cg_et_message'] ?? '' ) ),
-						'attach_certificate' => ! empty( $_POST['cg_et_attach'] ) ? 1 : 0,
-						'reply_to'           => sanitize_text_field( wp_unslash( $_POST['cg_et_reply_to'] ?? '' ) ),
-						'cc'                 => sanitize_text_field( wp_unslash( $_POST['cg_et_cc'] ?? '' ) ),
-						'bcc'                => sanitize_text_field( wp_unslash( $_POST['cg_et_bcc'] ?? '' ) ),
-						'updated_at'         => current_time( 'mysql' ),
-					);
-
-					if ( $cg_et_id ) {
-						$wpdb->update( $cg_et_table, $cg_et_data, array( 'id' => $cg_et_id ) );
-						$cg_et_msg = __( 'Email template updated.', 'certificate-generator' );
-					} else {
-						$cg_et_existing_id = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $cg_et_table WHERE certificate_type = %s", $cg_et_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						if ( $cg_et_existing_id ) {
-							/* translators: %s: certificate type */
-							$cg_et_errors[] = sprintf( __( 'A template is already mapped to certificate type "%s". Edit it instead.', 'certificate-generator' ), $cg_et_type );
-						} else {
-							$cg_et_data['created_at'] = current_time( 'mysql' );
-							$wpdb->insert( $cg_et_table, $cg_et_data );
-							$cg_et_msg = __( 'Email template created.', 'certificate-generator' );
-						}
-					}
-				}
-			}
-
-			if ( $cg_et_table && isset( $_GET['cg_et_delete'] ) && check_admin_referer( 'cg_et_delete' ) ) {
-				$wpdb->delete( $cg_et_table, array( 'id' => absint( $_GET['cg_et_delete'] ) ) );
-				$cg_et_msg = __( 'Email template mapping removed.', 'certificate-generator' );
-			}
-
-			if ( $cg_et_table && isset( $_GET['cg_et_edit'] ) ) {
-				$cg_et_edit_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $cg_et_table WHERE id = %d", absint( $_GET['cg_et_edit'] ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			}
-
-			$cg_et_rows  = $cg_et_table ? $wpdb->get_results( "SELECT * FROM $cg_et_table ORDER BY certificate_type", ARRAY_A ) : array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$cg_ct_types = $cg_tpl_table ? $wpdb->get_col( "SELECT DISTINCT certificate_type FROM `{$cg_tpl_table}` WHERE certificate_type != '' ORDER BY certificate_type" ) : array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			/**
+			 * Fires after the Email Templates tab's cards, for extensions that add their own (e.g. per-recipient-type
+			 * and per-certificate-type email templates).
+			 *
+			 * @param string $active_tab The tab being rendered ('templates').
+			 */
+			do_action( 'certificate_generator_settings_tab_content_after', 'templates' );
 			?>
-
-			<?php certificate_generator_ui_card_open( __( 'Email Templates by Certificate Type', 'certificate-generator' ), array( 'icon' => 'email-alt2', 'actions_html' => certificate_generator_ui_badge( __( 'Priority 0 — Overrides Per-Type', 'certificate-generator' ), 'info' ) ) ); ?>
-			<p class="cg-hint"><?php esc_html_e( 'Map a distinct email (subject/body/attachment) to a specific certificate type — e.g. a different email for "Gold Trophy" vs "Participant". A certificate type with no mapping here falls back to the per-type templates above.', 'certificate-generator' ); ?></p>
-
-			<?php foreach ( $cg_et_errors as $cg_et_err ) : ?>
-				<?php certificate_generator_ui_notice( 'error', esc_html( $cg_et_err ), false, true ); ?>
-			<?php endforeach; ?>
-			<?php if ( $cg_et_msg ) : ?>
-				<?php certificate_generator_ui_notice( 'success', esc_html( $cg_et_msg ), true, true ); ?>
-			<?php endif; ?>
-
-			<div class="cg-table-wrap">
-			<table class="widefat striped cg-table">
-				<thead><tr><th><?php esc_html_e( 'Name', 'certificate-generator' ); ?></th><th><?php esc_html_e( 'Certificate Type', 'certificate-generator' ); ?></th><th><?php esc_html_e( 'Subject', 'certificate-generator' ); ?></th><th></th></tr></thead>
-				<tbody>
-					<?php if ( empty( $cg_et_rows ) ) : ?>
-						<?php echo certificate_generator_ui_empty_row( 4, __( 'No certificate-type email templates yet. Add one below to give a certificate type its own email.', 'certificate-generator' ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside ?>
-					<?php endif; ?>
-					<?php foreach ( $cg_et_rows as $cg_et_row ) : ?>
-						<tr>
-							<td><?php echo esc_html( $cg_et_row['name'] ); ?></td>
-							<td><code><?php echo esc_html( $cg_et_row['certificate_type'] ); ?></code></td>
-							<td><?php echo esc_html( $cg_et_row['subject'] ); ?></td>
-							<td>
-								<a href="<?php echo esc_url( add_query_arg( array( 'tab' => 'templates', 'cg_et_edit' => $cg_et_row['id'] ) ) ); ?>"><?php esc_html_e( 'Edit', 'certificate-generator' ); ?></a>
-								|
-								<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'tab' => 'templates', 'cg_et_delete' => $cg_et_row['id'] ) ), 'cg_et_delete' ) ); ?>"
-									class="cg-link-delete" data-cg-danger data-cg-confirm-label="<?php esc_attr_e( 'Delete', 'certificate-generator' ); ?>" data-cg-confirm="<?php esc_attr_e( 'Remove this email template mapping? That certificate type falls back to its per-type email template.', 'certificate-generator' ); ?>"><?php esc_html_e( 'Delete', 'certificate-generator' ); ?></a>
-							</td>
-						</tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
-			</div>
-
-			<div class="cg-narrow cg-mt-l">
-				<h3><?php echo $cg_et_edit_row ? esc_html__( 'Edit Email Template', 'certificate-generator' ) : esc_html__( 'Add Email Template', 'certificate-generator' ); ?></h3>
-				<form method="post">
-					<?php wp_nonce_field( 'cg_et_save', 'cg_et_nonce' ); ?>
-					<input type="hidden" name="cg_et_id" value="<?php echo esc_attr( $cg_et_edit_row['id'] ?? 0 ); ?>">
-					<table class="form-table" role="presentation">
-						<tr>
-							<th><label for="cg_et_name"><?php esc_html_e( 'Template Name', 'certificate-generator' ); ?></label></th>
-							<td><input type="text" id="cg_et_name" name="cg_et_name" class="regular-text" required value="<?php echo esc_attr( $cg_et_edit_row['name'] ?? '' ); ?>"></td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_certificate_type"><?php esc_html_e( 'Certificate Type', 'certificate-generator' ); ?></label></th>
-							<td>
-								<input type="text" id="cg_et_certificate_type" name="cg_et_certificate_type" class="regular-text" list="cg_et_type_list" required
-									value="<?php echo esc_attr( $cg_et_edit_row['certificate_type'] ?? '' ); ?>">
-								<datalist id="cg_et_type_list">
-									<?php foreach ( $cg_ct_types as $cg_ct_type ) : ?>
-										<option value="<?php echo esc_attr( $cg_ct_type ); ?>">
-									<?php endforeach; ?>
-								</datalist>
-								<p class="description"><?php esc_html_e( 'Must match a certificate_type used on your PDF templates exactly.', 'certificate-generator' ); ?></p>
-							</td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_subject"><?php esc_html_e( 'Subject', 'certificate-generator' ); ?></label></th>
-							<td><input type="text" id="cg_et_subject" name="cg_et_subject" class="large-text" value="<?php echo esc_attr( $cg_et_edit_row['subject'] ?? '' ); ?>"></td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_title"><?php esc_html_e( 'Email Title', 'certificate-generator' ); ?></label></th>
-							<td><input type="text" id="cg_et_title" name="cg_et_title" class="large-text" value="<?php echo esc_attr( $cg_et_edit_row['title'] ?? '' ); ?>"></td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_message"><?php esc_html_e( 'Message', 'certificate-generator' ); ?></label></th>
-							<td><?php wp_editor( $cg_et_edit_row['message'] ?? '', 'cg_et_message', array( 'textarea_rows' => 8 ) ); ?></td>
-						</tr>
-						<tr>
-							<th><?php esc_html_e( 'Attach Certificate', 'certificate-generator' ); ?></th>
-							<td><label><input type="checkbox" name="cg_et_attach" <?php checked( ! isset( $cg_et_edit_row['attach_certificate'] ) || (int) $cg_et_edit_row['attach_certificate'] === 1 ); ?>> <?php esc_html_e( 'Attach the PDF certificate to this email', 'certificate-generator' ); ?></label></td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_reply_to"><?php esc_html_e( 'Reply-To', 'certificate-generator' ); ?></label></th>
-							<td><input type="email" id="cg_et_reply_to" name="cg_et_reply_to" class="regular-text" value="<?php echo esc_attr( $cg_et_edit_row['reply_to'] ?? '' ); ?>"></td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_cc"><?php esc_html_e( 'CC', 'certificate-generator' ); ?></label></th>
-							<td><input type="text" id="cg_et_cc" name="cg_et_cc" class="regular-text" value="<?php echo esc_attr( $cg_et_edit_row['cc'] ?? '' ); ?>" placeholder="a@example.com, b@example.com"></td>
-						</tr>
-						<tr>
-							<th><label for="cg_et_bcc"><?php esc_html_e( 'BCC', 'certificate-generator' ); ?></label></th>
-							<td><input type="text" id="cg_et_bcc" name="cg_et_bcc" class="regular-text" value="<?php echo esc_attr( $cg_et_edit_row['bcc'] ?? '' ); ?>"></td>
-						</tr>
-					</table>
-					<?php submit_button( $cg_et_edit_row ? __( 'Update Template', 'certificate-generator' ) : __( 'Add Template', 'certificate-generator' ), 'primary', 'cg_et_save' ); ?>
-					<?php if ( $cg_et_edit_row ) : ?>
-						<a href="<?php echo esc_url( remove_query_arg( 'cg_et_edit' ) ); ?>" class="button"><?php esc_html_e( 'Cancel', 'certificate-generator' ); ?></a>
-					<?php endif; ?>
-				</form>
-			</div>
-			<?php certificate_generator_ui_card_close(); ?>
 
 			<?php /* ── Shortcode & Placeholder Reference Panel ── */ ?>
 			<style>
@@ -1687,181 +1348,6 @@ function certificate_generator_settings_page() {
 						.catch(function(){ btn.disabled = false; msg.style.color='#dc3232'; msg.textContent='Request failed.'; });
 				});
 			}());
-			</script>
-
-		<?php elseif ( $active_tab == 'shortcode_text' ) : ?>
-			<?php
-			$cg_st_fields = array(
-				'student' => array(
-					'label'   => __( 'Student Search', 'certificate-generator' ),
-					'title'   => __( 'Certificate Lookup', 'certificate-generator' ),
-					'subtitle' => __( 'Enter your email to find your certificates', 'certificate-generator' ),
-					'button'  => __( 'Search Certificates', 'certificate-generator' ),
-					'help'    => __( 'Enter the email address you used during registration to find your certificates.', 'certificate-generator' ),
-				),
-				'teacher' => array(
-					'label'   => __( 'Teacher Search', 'certificate-generator' ),
-					'title'   => __( 'Teacher Certificate Lookup', 'certificate-generator' ),
-					'subtitle' => __( 'Enter teacher email to find their certificates', 'certificate-generator' ),
-					'button'  => __( 'Search Certificates', 'certificate-generator' ),
-					'help'    => __( 'Enter the email address of the teacher to find their certificates.', 'certificate-generator' ),
-				),
-				'school'  => array(
-					'label'   => __( 'School Search', 'certificate-generator' ),
-					'title'   => __( 'School Certificate Lookup', 'certificate-generator' ),
-					'subtitle' => __( 'Enter school name and place to find certificates', 'certificate-generator' ),
-					'button'  => __( 'Search Certificates', 'certificate-generator' ),
-					'help'    => __( 'Enter the school name and place to locate the certificates.', 'certificate-generator' ),
-				),
-			);
-			$cg_st_msg = '';
-
-			if ( 'POST' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) && isset( $_POST['cg_shortcode_text_save'] )
-				&& check_admin_referer( 'cg_shortcode_text_save', 'cg_shortcode_text_nonce' )
-			) {
-				$cg_st_data = array();
-				foreach ( array_keys( $cg_st_fields ) as $cg_st_group ) {
-					foreach ( array( 'title', 'subtitle', 'button', 'help' ) as $cg_st_prop ) {
-						$cg_st_input_name                                    = "cg_st_{$cg_st_group}_{$cg_st_prop}";
-						$cg_st_option_key                                    = "{$cg_st_group}_{$cg_st_prop}";
-						$cg_st_data[ $cg_st_option_key ]                     = sanitize_text_field( wp_unslash( $_POST[ $cg_st_input_name ] ?? '' ) );
-					}
-				}
-				update_option( 'certificate_generator_shortcode_text', $cg_st_data );
-				$cg_st_msg = __( 'Shortcode text saved.', 'certificate-generator' );
-			}
-
-			$cg_st_saved = get_option( 'certificate_generator_shortcode_text', array() );
-			?>
-			<?php certificate_generator_ui_card_open( __( 'Shortcode Text', 'certificate-generator' ), array( 'icon' => 'shortcode', 'class' => 'cg-narrow' ) ); ?>
-				<p><?php esc_html_e( 'Set sitewide default text for the search shortcodes below. A page can still override any field for itself using a shortcode attribute, e.g. [certificate_generator_student_search title="Custom Title"]. Leave a field blank to use the original default shown as its placeholder.', 'certificate-generator' ); ?></p>
-
-				<?php if ( $cg_st_msg ) : ?>
-					<?php certificate_generator_ui_notice( 'success', esc_html( $cg_st_msg ), true, true ); ?>
-				<?php endif; ?>
-
-				<form method="post">
-					<?php wp_nonce_field( 'cg_shortcode_text_save', 'cg_shortcode_text_nonce' ); ?>
-					<?php foreach ( $cg_st_fields as $cg_st_group => $cg_st_defaults ) : ?>
-						<h3><?php echo esc_html( $cg_st_defaults['label'] ); ?></h3>
-						<table class="form-table">
-							<?php foreach ( array( 'title', 'subtitle', 'button', 'help' ) as $cg_st_prop ) : ?>
-								<?php
-								$cg_st_field_id     = "cg_st_{$cg_st_group}_{$cg_st_prop}";
-								$cg_st_option_key   = "{$cg_st_group}_{$cg_st_prop}";
-								$cg_st_current      = $cg_st_saved[ $cg_st_option_key ] ?? '';
-								?>
-								<tr>
-									<th><label for="<?php echo esc_attr( $cg_st_field_id ); ?>"><?php echo esc_html( ucfirst( $cg_st_prop ) ); ?></label></th>
-									<td>
-										<input type="text" class="regular-text" id="<?php echo esc_attr( $cg_st_field_id ); ?>" name="<?php echo esc_attr( $cg_st_field_id ); ?>"
-											value="<?php echo esc_attr( $cg_st_current ); ?>"
-											placeholder="<?php echo esc_attr( $cg_st_defaults[ $cg_st_prop ] ); ?>">
-									</td>
-								</tr>
-							<?php endforeach; ?>
-						</table>
-					<?php endforeach; ?>
-					<?php submit_button( __( 'Save Shortcode Text', 'certificate-generator' ), 'primary', 'cg_shortcode_text_save' ); ?>
-				</form>
-			<?php certificate_generator_ui_card_close(); ?>
-
-		<?php elseif ( $active_tab == 'scheduling' ) : ?>
-			<?php certificate_generator_ui_card_open( __( 'Scheduled Templates', 'certificate-generator' ), array( 'icon' => 'calendar-alt' ) ); ?>
-				<p><?php esc_html_e( 'Scheduled templates auto-publish hourly via WP-Cron once their Event Date has passed. Draft templates are not auto-published.', 'certificate-generator' ); ?></p>
-
-				<?php
-				if ( class_exists( '\CertificateGenerator\Database\CustomTables' ) ) {
-					$_sched_tables  = \CertificateGenerator\Database\CustomTables::instance();
-					$_sched_tpl_tbl = $_sched_tables->get_table( 'certificate_templates' );
-					$_sched_rows    = $GLOBALS['wpdb']->get_results(
-						"SELECT * FROM $_sched_tpl_tbl
-						  WHERE status IN ('scheduled','draft')
-						  ORDER BY (event_date IS NULL OR event_date = '0000-00-00') ASC, event_date ASC, template_name ASC",
-						ARRAY_A
-					);
-				} else {
-					$_sched_rows = array();
-				}
-
-				if ( empty( $_sched_rows ) ) :
-					?>
-					<?php echo certificate_generator_ui_empty( __( 'No scheduled or draft templates. Every template is published.', 'certificate-generator' ), admin_url( 'admin.php?page=cg-templates' ), __( 'View Templates', 'certificate-generator' ), 'calendar-alt' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside ?>
-				<?php else : ?>
-					<div class="cg-table-wrap">
-					<table class="wp-list-table widefat fixed striped cg-table">
-						<thead>
-							<tr>
-								<th><?php esc_html_e( 'Template Name', 'certificate-generator' ); ?></th>
-								<th><?php esc_html_e( 'Certificate Type', 'certificate-generator' ); ?></th>
-								<th><?php esc_html_e( 'Event Date', 'certificate-generator' ); ?></th>
-								<th><?php esc_html_e( 'Status', 'certificate-generator' ); ?></th>
-								<th><?php esc_html_e( 'Actions', 'certificate-generator' ); ?></th>
-							</tr>
-						</thead>
-						<tbody>
-						<?php foreach ( $_sched_rows as $_sched_row ) : ?>
-							<tr data-template-id="<?php echo (int) $_sched_row['id']; ?>">
-								<td><?php echo esc_html( $_sched_row['template_name'] ); ?></td>
-								<td><?php echo esc_html( $_sched_row['certificate_type'] ); ?></td>
-								<td>
-									<?php
-									if ( ! empty( $_sched_row['event_date'] ) && $_sched_row['event_date'] !== '0000-00-00' ) {
-										echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $_sched_row['event_date'] ) ) );
-									} else {
-										echo '&mdash;';
-									}
-									?>
-								</td>
-								<td>
-									<?php if ( $_sched_row['status'] === 'scheduled' ) : ?>
-										<?php echo certificate_generator_ui_badge( __( 'Scheduled', 'certificate-generator' ), 'info' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
-									<?php else : ?>
-										<?php echo certificate_generator_ui_badge( __( 'Draft', 'certificate-generator' ), 'muted' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
-									<?php endif; ?>
-								</td>
-								<td>
-									<button type="button" class="button button-primary cg-publish-now-btn"
-										data-id="<?php echo (int) $_sched_row['id']; ?>"
-										data-nonce="<?php echo esc_attr( wp_create_nonce( 'certificate_generator_publish_template_now' ) ); ?>">
-										<?php esc_html_e( 'Publish Now', 'certificate-generator' ); ?>
-									</button>
-									&nbsp;
-									<a href="<?php echo esc_url( admin_url( 'admin.php?page=cg-template-edit&id=' . (int) $_sched_row['id'] ) ); ?>" class="button button-secondary">
-										<?php esc_html_e( 'Edit', 'certificate-generator' ); ?>
-									</a>
-								</td>
-							</tr>
-						<?php endforeach; ?>
-						</tbody>
-					</table>
-					</div>
-				<?php endif; ?>
-			<?php certificate_generator_ui_card_close(); ?>
-
-			<script>
-			(function($) {
-				$('.cg-publish-now-btn').on('click', function() {
-					var $btn   = $(this);
-					var id     = $btn.data('id');
-					var nonce  = $btn.data('nonce');
-					var $row   = $btn.closest('tr');
-					CGUI.busy($btn[0], true);
-					$.post(ajaxurl, { action: 'certificate_generator_publish_template_now', template_id: id, nonce: nonce })
-						.done(function(resp) {
-							if (resp.success) {
-								$row.fadeOut(400, function(){ $(this).remove(); });
-							} else {
-								alert('<?php echo esc_js( __( 'Could not publish template.', 'certificate-generator' ) ); ?>');
-								CGUI.busy($btn[0], false);
-							}
-						})
-						.fail(function() {
-							alert('<?php echo esc_js( __( 'AJAX error.', 'certificate-generator' ) ); ?>');
-							CGUI.busy($btn[0], false);
-						});
-				});
-			})(jQuery);
 			</script>
 
 		<?php else : ?>

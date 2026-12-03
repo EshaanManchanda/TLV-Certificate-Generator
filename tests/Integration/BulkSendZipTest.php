@@ -95,10 +95,9 @@ class BulkSendZipTest extends WP_UnitTestCase {
 		add_filter( 'pre_wp_mail', '__return_true' ); // Don't actually send.
 
 		// A custom HTML template: {zip_link} used to be blanked before the ZIP existed.
-		$email_settings                           = (array) get_option( 'certificate_generator_settings_email', array() );
-		$email_settings['students_email_message'] = "<table><tr><td>\n<a href=\"{zip_link}\">\nDownload ZIP\n</a> <a href=\"{result_link}\">View</a></td></tr></table>";
-		$email_settings['students_email_subject'] = 'Your Student Certificate is Ready';
-		update_option( 'certificate_generator_settings_email', $email_settings );
+		// (The free plugin has one template: the global one. Per-type templates are the Pro add-on's.)
+		update_option( 'certificate_generator_email_body', "<table><tr><td>\n<a href=\"{zip_link}\">\nDownload ZIP\n</a> <a href=\"{result_link}\">View</a></td></tr></table>" );
+		update_option( 'certificate_generator_email_subject', 'Your Student Certificate is Ready' );
 
 		// {result_link} goes to the page that holds the search shortcode, not a hardcoded /result/.
 		$search_page = self::factory()->post->create(

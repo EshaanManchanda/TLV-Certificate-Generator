@@ -6,7 +6,7 @@ const wp = require('./support/wp');
 const PLUGIN_FILE = 'Certificate-Generator-V7.5/certificate-generator.php';
 
 test.describe('§01 Activation & upgrade', () => {
-	test('deactivate + reactivate: no errors, menu with award icon', async ({ page }) => {
+	test('deactivate + reactivate: no errors, menu with graduation-cap icon', async ({ page }) => {
 		wp.setOption('certificate_generator_keep_data_on_uninstall', '1');
 		await page.goto('/wp-admin/plugins.php');
 		const row = page.locator(`tr[data-plugin="${PLUGIN_FILE}"]`);
@@ -22,7 +22,7 @@ test.describe('§01 Activation & upgrade', () => {
 
 		const menu = page.locator('#toplevel_page_cg-dashboard');
 		await expect(menu).toContainText('Certificate Generator');
-		await expect(menu.locator('.wp-menu-image')).toHaveClass(/\bdashicons-award\b/);
+		await expect(menu.locator('.wp-menu-image')).toHaveClass(/\bdashicons-welcome-learn-more\b/);
 	});
 
 	test('SQL Migration page: DB version 015, up to date', async ({ page }) => {

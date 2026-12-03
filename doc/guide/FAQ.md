@@ -10,8 +10,8 @@ Mirrors the **Certificate Generator → Documentation → FAQ** tab in wp-admin
 
 **Can I send certificates to teachers and schools too, not just students?**
 Yes. The Bulk Send page lets you choose the entity type (students / teachers / schools) before
-filtering. Each entity type has its own email template, configurable under
-**Settings → Email**.
+sending. They all use the email template under **Settings → Email Templates**; the Pro add-on
+adds a template per recipient type and per certificate type.
 
 **Will re-sending skip students who already received their certificate?**
 Yes — the "Skip already sent" checkbox (checked by default) checks the email log and skips any
@@ -81,15 +81,17 @@ usage independently, and this configuration hasn't been formally tested at scale
 ## Licensing & pricing
 
 **What does the free plugin include?**
-Everything in this repository, with no limits: certificates, emails, CSV import/export, email
-templates, QR verification, analytics, serial numbers and renewal reminders.
+Everything in this repository, with no limits: certificates, emails, CSV import/export, an email
+template, QR verification, analytics, serial numbers and renewal reminders.
 It never contacts the license server. See [`PLAN-COMPARISON.md`](PLAN-COMPARISON.md).
 
 **How much does Pro cost, and what does it add?**
 Pro is **$3.5/month** (or **$35/year**). It's a separate add-on plugin (Certificate Generator
 Pro); install it next to the free plugin and activate a `PRO-...` key on **Settings → License**.
-It adds LMS / WooCommerce auto-issue, custom `.ttf` font upload, the `[school_bulk_certificate_download]`
-shortcode, the REST API and priority support.
+It adds LMS / WooCommerce auto-issue, email automations, WhatsApp delivery, webhooks, the REST API,
+email templates per recipient type and per certificate type, scheduled templates, recipient filters
+on Bulk Send / Download / Export, Shortcode Text defaults, custom `.ttf` font upload, the
+`[school_bulk_certificate_download]` shortcode and priority support.
 
 **What does Business include, and how do I get it?**
 Everything in Pro, on custom terms. It's not self-serve:
@@ -114,7 +116,9 @@ every certificate issued from it, on every plan.
 **Does upgrading or downgrading affect my existing data?**
 No. There are no limits to hit, and nothing is deleted when you downgrade or deactivate the Pro
 add-on. Pro features stop working, but their data stays: LMS / WooCommerce course mappings come
-back when the add-on is reactivated, and uploaded fonts keep rendering.
+back when the add-on is reactivated, and uploaded fonts keep rendering. The same goes for the
+features that moved to Pro in 8.0.0 (per-type email templates, scheduled templates, Shortcode Text,
+recipient filters): Free keeps their saved settings, and a template stays Scheduled until you change it.
 
 ## Bulk jobs and imports
 

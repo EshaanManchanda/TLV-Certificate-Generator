@@ -768,16 +768,8 @@ function certificate_generator_render_admin_cert_download_page(): void {
 		wp_die( esc_html__( 'Insufficient permissions.', 'certificate-generator' ) );
 	}
 
-	$part_size  = CERTIFICATE_GENERATOR_ADMIN_EXPORT_ZIP_PART_SIZE;
-	$years      = function_exists( 'certificate_generator_get_unique_years' ) ? certificate_generator_get_unique_years() : array();
-	$schools    = function_exists( 'certificate_generator_get_unique_schools' ) ? certificate_generator_get_unique_schools() : array();
-	$own_school = function_exists( 'certificate_generator_user_school' ) ? certificate_generator_user_school() : null;
-	if ( null !== $own_school ) {
-		$schools = '' !== $own_school ? array( $own_school ) : array(); // the cached list is site-wide
-	}
-	$cert_types = function_exists( 'certificate_generator_get_unique_certificate_types' ) ? certificate_generator_get_unique_certificate_types() : array();
-	$events     = function_exists( 'certificate_generator_get_unique_events' ) ? certificate_generator_get_unique_events() : array();
-	$entities   = certificate_generator_admin_cert_entities();
+	$part_size = CERTIFICATE_GENERATOR_ADMIN_EXPORT_ZIP_PART_SIZE;
+	$entities  = certificate_generator_admin_cert_entities();
 
 	// Filters come from GET (preview request).
 	$active    = certificate_generator_admin_cert_read_filters( 'GET' );
@@ -856,115 +848,11 @@ function certificate_generator_render_admin_cert_download_page(): void {
 							</select>
 						</td>
 					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_event"><?php esc_html_e( 'Event', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<?php if ( empty( $events ) ) : ?>
-								<em class="cg-hint"><?php esc_html_e( 'No events found.', 'certificate-generator' ); ?></em>
-							<?php else : ?>
-								<select id="cg_filter_event" name="filter_event[]" multiple size="4">
-									<?php foreach ( $events as $ev ) : ?>
-										<option value="<?php echo esc_attr( (string) $ev['value'] ); ?>"
-											<?php selected( in_array( (int) $ev['value'], $active['events'], true ) ); ?>>
-											<?php echo esc_html( $ev['label'] ); ?>
-										</option>
-									<?php endforeach; ?>
-								</select>
-								<p class="description"><?php esc_html_e( 'Empty = all events.', 'certificate-generator' ); ?></p>
-							<?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_email"><?php esc_html_e( 'Email', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<input type="text" id="cg_filter_email" name="filter_email"
-								value="<?php echo esc_attr( $active['email_search'] ); ?>"
-								placeholder="<?php esc_attr_e( 'e.g. gmail.com', 'certificate-generator' ); ?>">
-							<p class="description"><?php esc_html_e( 'Partial match — leave empty for all.', 'certificate-generator' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_school"><?php esc_html_e( 'School', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<?php if ( empty( $schools ) ) : ?>
-								<em class="cg-hint"><?php esc_html_e( 'No schools found.', 'certificate-generator' ); ?></em>
-							<?php else : ?>
-								<select id="cg_filter_school" name="filter_school[]" multiple size="5">
-									<?php foreach ( $schools as $s ) : ?>
-										<option value="<?php echo esc_attr( $s ); ?>"
-											<?php selected( in_array( $s, $active['schools'], true ) ); ?>>
-											<?php echo esc_html( $s ); ?>
-										</option>
-									<?php endforeach; ?>
-								</select>
-								<p class="description"><?php esc_html_e( 'Ctrl/Cmd+click for multiple. Empty = all schools.', 'certificate-generator' ); ?></p>
-							<?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_cert_type"><?php esc_html_e( 'Certificate Type', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<?php if ( empty( $cert_types ) ) : ?>
-								<em class="cg-hint"><?php esc_html_e( 'No certificate types found.', 'certificate-generator' ); ?></em>
-							<?php else : ?>
-								<select id="cg_filter_cert_type" name="filter_cert_type[]" multiple size="4">
-									<?php foreach ( $cert_types as $c ) : ?>
-										<option value="<?php echo esc_attr( $c ); ?>"
-											<?php selected( in_array( $c, $active['certificate_types'], true ) ); ?>>
-											<?php echo esc_html( $c ); ?>
-										</option>
-									<?php endforeach; ?>
-								</select>
-								<p class="description"><?php esc_html_e( 'Empty = all types.', 'certificate-generator' ); ?></p>
-							<?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_year"><?php esc_html_e( 'Year', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<?php if ( empty( $years ) ) : ?>
-								<em class="cg-hint"><?php esc_html_e( 'No years found.', 'certificate-generator' ); ?></em>
-							<?php else : ?>
-								<select id="cg_filter_year" name="filter_year[]" multiple size="3">
-									<?php foreach ( $years as $y ) : ?>
-										<option value="<?php echo esc_attr( $y ); ?>"
-											<?php selected( in_array( (int) $y, $active['year'], true ) ); ?>>
-											<?php echo esc_html( $y ); ?>
-										</option>
-									<?php endforeach; ?>
-								</select>
-								<p class="description"><?php esc_html_e( 'Empty = all years.', 'certificate-generator' ); ?></p>
-							<?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_date_from"><?php esc_html_e( 'Issue Date From', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<input type="date" id="cg_filter_date_from" name="filter_date_from"
-								value="<?php echo esc_attr( $active['date_from'] ); ?>">
-						</td>
-					</tr>
-					<tr>
-						<th>
-							<label for="cg_filter_date_to"><?php esc_html_e( 'Issue Date To', 'certificate-generator' ); ?></label>
-						</th>
-						<td>
-							<input type="date" id="cg_filter_date_to" name="filter_date_to"
-								value="<?php echo esc_attr( $active['date_to'] ); ?>">
-						</td>
-					</tr>
+					<?php
+					// Event, email, school, certificate type, year and issue dates: filter fields an add-on supplies.
+					// See the certificate_generator_recipient_filter_fields hook (Bulk Send page) for the markup expected here.
+					do_action( 'certificate_generator_recipient_filter_fields', 'download' );
+					?>
 				</table>
 
 				<div class="cg-actions">

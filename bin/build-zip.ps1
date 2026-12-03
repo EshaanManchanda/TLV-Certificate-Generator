@@ -39,7 +39,12 @@ if ($composerCmd) {
     $installArgs = @("install", "--no-dev", "--optimize-autoloader", "--no-interaction", "--quiet")
     $installExe = "composer"
 } else {
-    $phpExe = Get-Command php -ErrorAction SilentlyContinue
+    # CG_BUILD_PHP / CG_BUILD_PHP_INI pick the PHP and php.ini when the defaults below don't match
+    # (e.g. the site's ini loads another PHP version's extensions: composer then fails).
+    $phpExe = $env:CG_BUILD_PHP
+    if (-not $phpExe) {
+        $phpExe = Get-Command php -ErrorAction SilentlyContinue
+    }
     if (-not $phpExe) {
         $phpExe = Get-ChildItem "$env:APPDATA\Local\lightning-services\php-*\bin\win64\php.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
     }
@@ -49,7 +54,10 @@ if ($composerCmd) {
     }
     # The CLI php.ini under lightning-services often lacks extensions (e.g. openssl)
     # that the site's own php.ini enables - reuse the site's ini when present.
-    $siteIni = Get-ChildItem "$env:APPDATA\Local\run\*\conf\php\php.ini" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+    $siteIni = $env:CG_BUILD_PHP_INI
+    if (-not $siteIni) {
+        $siteIni = Get-ChildItem "$env:APPDATA\Local\run\*\conf\php\php.ini" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+    }
     $installExe = "$phpExe"
     $installArgs = @()
     if ($siteIni) {

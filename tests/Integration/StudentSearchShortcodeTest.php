@@ -66,29 +66,8 @@ class StudentSearchShortcodeTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Certificate Lookup', $output );
 	}
 
-	/**
-	 * [BB] the admin-configured default (certificate_generator_shortcode_text option) is used when no
-	 * shortcode attribute is given, per certificate_generator_get_shortcode_text()'s precedence order.
-	 */
-	public function test_admin_configured_text_used_when_no_attribute_given(): void {
-		unset( $_GET['student_email'] );
-		update_option( 'certificate_generator_shortcode_text', array( 'student_title' => 'Admin Configured Title' ) );
-
-		$output = certificate_generator_student_search_shortcode( array() );
-
-		$this->assertStringContainsString( 'Admin Configured Title', $output );
-	}
-
-	/** [BB] an explicit shortcode attribute still wins over the admin-configured default. */
-	public function test_shortcode_attribute_wins_over_admin_configured_text(): void {
-		unset( $_GET['student_email'] );
-		update_option( 'certificate_generator_shortcode_text', array( 'student_title' => 'Admin Configured Title' ) );
-
-		$output = certificate_generator_student_search_shortcode( array( 'title' => 'Attribute Wins' ) );
-
-		$this->assertStringContainsString( 'Attribute Wins', $output );
-		$this->assertStringNotContainsString( 'Admin Configured Title', $output );
-	}
+	// Sitewide wording (Settings → Shortcode Text) moved to the Pro add-on; its precedence tests live in
+	// certificate-generator-pro/tests/ShortcodeTextTest.php. Escaping and the filter are in ShortcodeTextEscapingTest.
 
 	// ── Search results: unknown email ───────────────────────────────────────
 
@@ -217,5 +196,7 @@ class StudentSearchShortcodeTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Your Certificate Isn&#039;t Ready Yet', $output );
 		$this->assertStringNotContainsString( 'No Certificate Found', $output );
 		$this->assertStringNotContainsString( 'Download Certificate', $output );
+		// An "expected availability" date promises an auto-publish, which is the Pro add-on's (see its ScheduledTemplatesTest).
+		$this->assertStringNotContainsString( 'Expected availability', $output );
 	}
 }

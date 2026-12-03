@@ -10,16 +10,32 @@ require_once __DIR__ . '/../Core/font-manager.php';
 
 
 /**
- * Resolve customizable shortcode text: an explicit shortcode attribute wins,
- * then the admin-configured default (certificate_generator_shortcode_text option), then the
- * hardcoded fallback. Empty values at any level fall through to the next.
+ * Resolve the text of a search shortcode (title, subtitle, button or help line) and escape it for HTML.
+ *
+ * A non-empty shortcode attribute wins, otherwise the built-in default. The result is always escaped:
+ * shortcode attributes are written by anyone who can edit a page, so they are never trusted as HTML.
+ *
+ * @param string $key        Text slot, "{student|teacher|school}_{title|subtitle|button|help}".
+ * @param mixed  $atts_value The shortcode attribute for this slot ('' when not given).
+ * @param string $default    Built-in text used when nothing else applies.
+ * @return string HTML-escaped text.
  */
 function certificate_generator_get_shortcode_text( $key, $atts_value, $default ) {
-	if ( ! empty( $atts_value ) ) {
-		return $atts_value;
-	}
-	$saved = get_option( 'certificate_generator_shortcode_text', array() );
-	return ! empty( $saved[ $key ] ) ? $saved[ $key ] : $default;
+	$text = ! empty( $atts_value ) ? $atts_value : $default;
+
+	/**
+	 * Filters the plain text of a search shortcode slot, before it is escaped.
+	 *
+	 * Extensions use this to supply sitewide wording. An explicit shortcode attribute should win,
+	 * so return $text unchanged when $atts_value is not empty.
+	 *
+	 * @param string $text       Attribute value when one was given, otherwise the built-in default.
+	 * @param string $key        Text slot, e.g. "student_title".
+	 * @param string $atts_value The shortcode attribute for this slot ('' when not given).
+	 */
+	$text = apply_filters( 'certificate_generator_shortcode_text', $text, $key, (string) $atts_value );
+
+	return esc_html( (string) $text );
 }
 
 // Function to convert hex color to RGB string
@@ -884,8 +900,13 @@ function certificate_generator_render_pending_certificate_screen( array $pending
 	$state      = $pending['state'] ?? 'none';
 	$event_date = $pending['event_date'] ?? null;
 
+	// The "expected availability" wording promises an auto-publish on the Event Date, which the Pro add-on does;
+	// without it a scheduled template just waits like a draft, so the generic message below is the honest one.
+	$auto_publish = class_exists( '\CertificateGenerator\Admin\Pages\TemplatesPage' )
+		&& isset( \CertificateGenerator\Admin\Pages\TemplatesPage::statuses()['scheduled'] );
+
 	// Build body copy based on state.
-	if ( $state === 'scheduled' && $event_date !== null ) {
+	if ( $state === 'scheduled' && $event_date !== null && $auto_publish ) {
 		$today = current_time( 'Y-m-d' );
 		if ( $event_date > $today ) {
 			$human     = date_i18n( get_option( 'date_format' ), strtotime( $event_date ) );

@@ -18,7 +18,37 @@ class TemplatesPage extends EntityListPage {
 	protected string $edit_slug = 'cg-template-edit';
 	protected string $table_key = 'certificate_templates';
 
+	/**
+	 * The statuses the editor, the list filter and the bulk actions offer, as value => label.
+	 *
+	 * "Scheduled" (auto-publish on the Event Date) comes from the Pro add-on through the filter. A template
+	 * already saved as scheduled keeps that status until someone changes it: render_edit() keeps it selectable
+	 * and saving never rewrites it.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function statuses(): array {
+		$base = array(
+			'draft'     => __( 'Draft', 'certificate-generator' ),
+			'published' => __( 'Published', 'certificate-generator' ),
+			'archived'  => __( 'Archived', 'certificate-generator' ),
+		);
+
+		/**
+		 * Filters the template statuses on offer.
+		 *
+		 * @param array<string, string> $statuses Status value => label. Keep the values within the
+		 *                                        wp_cg_certificate_templates.status column: draft, scheduled,
+		 *                                        published, archived.
+		 */
+		$statuses = apply_filters( 'certificate_generator_template_statuses', $base );
+
+		return is_array( $statuses ) && $statuses ? $statuses : $base;
+	}
+
 	protected function config(): array {
+		$statuses = self::statuses();
+
 		return array(
 			'title'          => __( 'Certificate Templates', 'certificate-generator' ),
 			'lead'           => __( 'Designs used to render certificates. A recipient uses the published template matching their certificate type and event date.', 'certificate-generator' ),
@@ -42,12 +72,7 @@ class TemplatesPage extends EntityListPage {
 				'status_filter' => array(
 					'col'     => 'status',
 					'label'   => __( 'All Statuses', 'certificate-generator' ),
-					'options' => array(
-						'published' => __( 'Published', 'certificate-generator' ),
-						'scheduled' => __( 'Scheduled', 'certificate-generator' ),
-						'draft'     => __( 'Draft', 'certificate-generator' ),
-						'archived'  => __( 'Archived', 'certificate-generator' ),
-					),
+					'options' => $statuses,
 				),
 				'entity_filter' => array(
 					'col'     => 'entity_type',
@@ -59,7 +84,7 @@ class TemplatesPage extends EntityListPage {
 					),
 				),
 			),
-			'statuses'       => array( 'draft', 'scheduled', 'published', 'archived' ),
+			'statuses'       => array_keys( $statuses ),
 			'date_col'       => 'event_date',
 			'bulk_fields'    => array(
 				'certificate_type' => 'type_free',
@@ -252,6 +277,21 @@ class TemplatesPage extends EntityListPage {
 
 	// ── Add / Edit Form ──────────────────────────────────────────────────────
 
+	/**
+	 * The status the editor submitted: one it offers, or the template's own current status, so a status that
+	 * isn't on offer (like "scheduled" without the Pro add-on) is never rewritten by a save. Anything else
+	 * becomes 'draft'.
+	 */
+	private function posted_status( ?array $row ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- render_edit() checked the nonce before saving.
+		$status  = sanitize_key( wp_unslash( $_POST['status'] ?? '' ) );
+		$allowed = array_keys( self::statuses() );
+		if ( $row && ! empty( $row['status'] ) ) {
+			$allowed[] = (string) $row['status'];
+		}
+		return in_array( $status, $allowed, true ) ? $status : 'draft';
+	}
+
 	public function render_edit(): void {
 		if ( ! current_user_can( 'certificate_generator_manage_templates' ) ) {
 			wp_die( 'Insufficient permissions' );
@@ -285,9 +325,29 @@ class TemplatesPage extends EntityListPage {
 			if ( ! $type ) {
 				$errors[] = __( 'Certificate type is required.', 'certificate-generator' );
 			}
-			$raw_status = sanitize_text_field( wp_unslash( $_POST['status'] ?? '' ) );
-			if ( $raw_status === 'scheduled' && empty( trim( sanitize_text_field( wp_unslash( $_POST['event_date'] ?? '' ) ) ) ) ) {
-				$errors[] = __( 'An Event Date is required when status is set to Scheduled.', 'certificate-generator' );
+			/**
+			 * Filters the validation errors of a template being saved, for rules that belong to an extension
+			 * (e.g. the Pro add-on requires an Event Date for the "scheduled" status).
+			 *
+			 * @param string[] $errors Messages so far; the template is not saved while any remain.
+			 * @param array    $fields {
+			 *     What was submitted, after sanitizing.
+			 *
+			 *     @type string $status     The posted status.
+			 *     @type string $event_date The posted Event Date, trimmed ('' when empty).
+			 * }
+			 */
+			$filtered_errors = apply_filters(
+				'certificate_generator_template_validation_errors',
+				$errors,
+				array(
+					'status'     => sanitize_text_field( wp_unslash( $_POST['status'] ?? '' ) ),
+					'event_date' => trim( sanitize_text_field( wp_unslash( $_POST['event_date'] ?? '' ) ) ),
+				)
+			);
+			// A misbehaving extension must not wipe the errors found so far: anything but an array is ignored.
+			if ( is_array( $filtered_errors ) ) {
+				$errors = $filtered_errors;
 			}
 
 			if ( empty( $errors ) ) {
@@ -326,7 +386,7 @@ class TemplatesPage extends EntityListPage {
 					'serial_number_font_size'  => absint( $_POST['serial_number_font_size'] ?? 10 ),
 					'expiration_period_unit'   => in_array( $_POST['expiration_period_unit'] ?? '', array( 'never', 'days', 'months', 'years' ), true ) ? sanitize_key( $_POST['expiration_period_unit'] ) : 'never',
 					'expiration_period_value'  => absint( $_POST['expiration_period_value'] ?? 0 ),
-					'status'                   => in_array( $_POST['status'] ?? '', array( 'draft', 'scheduled', 'published', 'archived' ), true ) ? sanitize_key( $_POST['status'] ) : 'draft',
+					'status'                   => $this->posted_status( $row ),
 					'updated_at'               => current_time( 'mysql' ),
 				);
 
@@ -583,17 +643,21 @@ class TemplatesPage extends EntityListPage {
 						<th><label for="status"><?php esc_html_e( 'Status', 'certificate-generator' ); ?></label></th>
 						<td><select id="status" name="status">
 							<?php
-							foreach ( array(
-								'draft'     => __( 'Draft', 'certificate-generator' ),
-								'scheduled' => __( 'Scheduled', 'certificate-generator' ),
-								'published' => __( 'Published', 'certificate-generator' ),
-								'archived'  => __( 'Archived', 'certificate-generator' ),
-							) as $s => $label ) :
+							$status_options = self::statuses();
+							$current_status = (string) ( $row['status'] ?? 'draft' );
+							if ( ! isset( $status_options[ $current_status ] ) ) {
+								// Saved as a status that isn't on offer here (e.g. "scheduled" without the Pro add-on): keep it
+								// selectable so saving the template doesn't quietly change it.
+								$status_options[ $current_status ] = 'scheduled' === $current_status ? __( 'Scheduled', 'certificate-generator' ) : ucfirst( $current_status );
+							}
+							foreach ( $status_options as $s => $label ) :
 								?>
-								<option value="<?php echo esc_attr( $s ); ?>" <?php selected( $row['status'] ?? 'draft', $s ); ?>><?php echo esc_html( $label ); ?></option>
+								<option value="<?php echo esc_attr( $s ); ?>" <?php selected( $current_status, $s ); ?>><?php echo esc_html( $label ); ?></option>
 							<?php endforeach; ?>
 						</select>
-						<p class="description"><?php esc_html_e( 'Scheduled: auto-publishes on the Event Date. Requires Event Date to be set.', 'certificate-generator' ); ?></p>
+						<?php if ( isset( self::statuses()['scheduled'] ) ) : ?>
+							<p class="description"><?php esc_html_e( 'Scheduled: auto-publishes on the Event Date. Requires Event Date to be set.', 'certificate-generator' ); ?></p>
+						<?php endif; ?>
 						</td>
 					</tr>
 				</table>

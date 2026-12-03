@@ -549,8 +549,6 @@ function certificate_generator_send_email( $cg_id, $log_email = true, $scope = n
 	$recipient_name   = ''; // resolved from SQL table below; legacy anchor is last resort
 	$certificate_type = $anchor['certificate_type'] ?? '';
 
-	$options = get_option( 'certificate_generator_settings_email' );
-
 	// SQL-first: collect certs from wp_cg_students/teachers/schools — the same source
 	// the shortcode uses. wp_certificate_generator can have duplicates; wp_cg_* cannot.
 	$all_rows    = array();
@@ -639,41 +637,59 @@ function certificate_generator_send_email( $cg_id, $log_email = true, $scope = n
 		? $all_rows[0]['student_name']
 		: ( $anchor['student_name'] ?? '' );
 
-	$prefix  = $entity_type . '_email_';
 	$use_zip = count( $all_rows ) > 1;
 
-	// certificate_type → email template mapping (wp_cg_email_templates) is the
-	// highest-priority layer: when the row's certificate_type has a mapped
-	// template, its fields overlay the per-entity-type $options the existing
-	// lookups below already read, so an unmatched certificate_type falls
-	// through to the per-entity-type/global chain exactly as before.
-	if ( $certificate_type !== '' && class_exists( '\CertificateGenerator\Database\CustomTables' ) ) {
-		$_ct_table = \CertificateGenerator\Database\CustomTables::instance()->get_table( 'email_templates' );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-		$_ct_row   = $_ct_table && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $_ct_table ) ) === $_ct_table
-			? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $_ct_table WHERE certificate_type = %s", $certificate_type ), ARRAY_A )
-			: null;
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		if ( $_ct_row ) {
-			foreach ( array( 'subject', 'title', 'message', 'attach_certificate', 'reply_to', 'cc', 'bcc' ) as $_ct_field ) {
-				if ( $_ct_row[ $_ct_field ] !== null && $_ct_row[ $_ct_field ] !== '' ) {
-					$options[ $prefix . $_ct_field ] = $_ct_row[ $_ct_field ];
-				}
-			}
-		}
+	// The email template is the global one from Settings → Email Templates (via SettingsService for defaults).
+	$_ss      = class_exists( '\CertificateGenerator\Services\SettingsService' );
+	$template = array(
+		'subject'            => $_ss ? \CertificateGenerator\Services\SettingsService::get( 'certificate_generator_email_subject' ) : get_option( 'certificate_generator_email_subject', '' ),
+		'title'              => get_option( 'certificate_generator_email_title', '' ),
+		'message'            => $_ss ? \CertificateGenerator\Services\SettingsService::get( 'certificate_generator_email_body' ) : get_option( 'certificate_generator_email_body', '' ),
+		'attach_certificate' => '1',
+	);
+
+	/**
+	 * Filters the email template used for one recipient, before placeholders are filled in.
+	 *
+	 * Extensions use this to give a recipient type or a certificate type its own wording and delivery
+	 * settings. Replace only the keys that apply; the rest stay the global template's.
+	 *
+	 * @param array $template {
+	 *     The template.
+	 *
+	 *     @type string $subject            Subject line (plain text, may hold placeholders and shortcodes).
+	 *     @type string $title              Heading shown in the email body.
+	 *     @type string $message            HTML body (placeholders and shortcodes allowed).
+	 *     @type string $attach_certificate '1' to attach a single certificate PDF, '0' to send the link only.
+	 *     @type string $reply_to           Optional. Reply-To address.
+	 *     @type string $cc                 Optional. Comma-separated CC addresses.
+	 *     @type string $bcc                Optional. Comma-separated BCC addresses.
+	 * }
+	 * @param array $context {
+	 *     What is being sent.
+	 *
+	 *     @type string $entity_type      "students", "teachers" or "schools".
+	 *     @type string $certificate_type The certificate type being emailed ('' when unknown).
+	 *     @type int    $cg_id            The certificate record the send was started from.
+	 * }
+	 */
+	$filtered = apply_filters(
+		'certificate_generator_email_template',
+		$template,
+		array(
+			'entity_type'      => $entity_type,
+			'certificate_type' => $certificate_type,
+			'cg_id'            => (int) $cg_id,
+		)
+	);
+	// A misbehaving extension must not blank every email: anything but an array keeps the global template.
+	if ( is_array( $filtered ) ) {
+		$template = $filtered;
 	}
 
-	// Priority: certificate_type template → per-entity-type template → global cg_email_* (via SettingsService for defaults).
-	$_ss     = class_exists( '\CertificateGenerator\Services\SettingsService' );
-	$subject = ! empty( $options[ $prefix . 'subject' ] )
-		? $options[ $prefix . 'subject' ]
-		: ( $_ss ? \CertificateGenerator\Services\SettingsService::get( 'certificate_generator_email_subject' ) : get_option( 'certificate_generator_email_subject', '' ) );
-	$title   = ! empty( $options[ $prefix . 'title' ] )
-		? $options[ $prefix . 'title' ]
-		: get_option( 'certificate_generator_email_title', '' );
-	$message = ! empty( $options[ $prefix . 'message' ] )
-		? $options[ $prefix . 'message' ]
-		: ( $_ss ? \CertificateGenerator\Services\SettingsService::get( 'certificate_generator_email_body' ) : get_option( 'certificate_generator_email_body', '' ) );
+	$subject = (string) ( $template['subject'] ?? '' );
+	$title   = (string) ( $template['title'] ?? '' );
+	$message = (string) ( $template['message'] ?? '' );
 
 	// Generate result page URL
 	$result_page_url = certificate_generator_result_page_url( $recipient_email );
@@ -715,9 +731,9 @@ function certificate_generator_send_email( $cg_id, $log_email = true, $scope = n
 	$message = str_replace( array_keys( $placeholders ), array_map( 'esc_html', array_values( $placeholders ) ), $message );
 
 	// Get additional email settings
-	$reply_to = isset( $options[ $prefix . 'reply_to' ] ) ? $options[ $prefix . 'reply_to' ] : '';
-	$cc       = isset( $options[ $prefix . 'cc' ] ) ? array_map( 'trim', explode( ',', $options[ $prefix . 'cc' ] ) ) : array();
-	$bcc      = isset( $options[ $prefix . 'bcc' ] ) ? array_map( 'trim', explode( ',', $options[ $prefix . 'bcc' ] ) ) : array();
+	$reply_to = isset( $template['reply_to'] ) ? (string) $template['reply_to'] : '';
+	$cc       = isset( $template['cc'] ) ? array_map( 'trim', explode( ',', (string) $template['cc'] ) ) : array();
+	$bcc      = isset( $template['bcc'] ) ? array_map( 'trim', explode( ',', (string) $template['bcc'] ) ) : array();
 
 	// Collect PDF paths for all certs belonging to this email.
 	$certificates_data         = array();
@@ -972,7 +988,7 @@ function certificate_generator_send_email( $cg_id, $log_email = true, $scope = n
 		}
 	} else {
 		// Single PDF - respect the attach_certificate setting
-		$attach_certificate = isset( $options[ $prefix . 'attach_certificate' ] ) ? $options[ $prefix . 'attach_certificate' ] : '1';
+		$attach_certificate = isset( $template['attach_certificate'] ) ? (string) $template['attach_certificate'] : '1';
 		if ( $attach_certificate === '1' && ! empty( $certificate_path ) && file_exists( $certificate_path ) ) {
 			$attachments[] = $certificate_path;
 		}

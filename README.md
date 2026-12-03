@@ -2,7 +2,7 @@
 
 A WordPress plugin for issuing certificates in bulk to students, teachers and schools: template-based PDF generation in any language, CSV import with a check step, email delivery with a queue and templates, QR-code verification with unguessable codes, certificate history, reissue, serial numbers and analytics. **No limits, and nothing locked.**
 
-- **Version:** 7.9.4 (see [`doc/CHANGELOG.md`](doc/CHANGELOG.md))
+- **Version:** 8.0.0 (see [`doc/CHANGELOG.md`](doc/CHANGELOG.md))
 - **Requires:** WordPress 6.0+, PHP 8.2+
 - **Tested up to:** WordPress 7.1
 - **License:** GPL-2.0-or-later ([`LICENSE.txt`](LICENSE.txt))
@@ -20,8 +20,10 @@ This repository is the **free plugin** (WordPress.org). It has no usage limits, 
 | Students / teachers / schools, CSV import (with mapping, a check before saving, duplicate flagging, import history and undo) & export | LMS auto-issue: Tutor LMS, LearnDash, LifterLMS, LearnPress, Sensei |
 | Bulk generation in the background (progress, failed items, retry), PDF status filter, diagnostics, WP-CLI | REST API with scoped keys, signed webhooks, bulk jobs over the API |
 | | n8n templates and Zapier guide (**Automation** page) |
-| Email sending (wp_mail, SMTP, Sender.net, Mandrill) and email templates | WooCommerce auto-issue on order completion |
+| Email sending (wp_mail, SMTP, Sender.net, Mandrill) and an email template | WooCommerce auto-issue on order completion |
 | Bulk send with background queue, rate limits, email logs, resend | "Issue to past completions" for every LMS |
+| | Email templates per recipient type and per certificate type, scheduled templates, recipient filters on Bulk Send / Download / Export, Shortcode Text tab *(moved from Free in 8.0.0)* |
+| | Email automations, WhatsApp delivery, signed webhooks |
 | QR verification with unguessable codes, search shortcodes, LinkedIn "Add to Profile" | Custom font upload (`.ttf`) |
 | Serial numbers, certificate history, revoke / reissue, analytics, badges, events, renewal reminders | REST API, school bulk ZIP shortcode, priority support |
 | School Coordinator role: a school's staff issue certificates for their own school only | |
@@ -40,8 +42,8 @@ How the two plugins fit together: [`doc/dev/ARCHITECTURE.md`](doc/dev/ARCHITECTU
 - **Import history and undo** *(7.9.3)* — every CSV import is listed under **Bulk Import → Import history**. Rows that match an existing record can be **flagged for review** instead of updated or skipped, then applied, added as new or dismissed. **Undo import** previews first, deletes the rows the import created and restores the fields it changed, and keeps (and lists, with the reason) any record that got a certificate or an email, or was edited, after the import.
 - **Diagnostics and WP-CLI** *(7.9.3)* — **Tools → Cert Gen Diagnostics** checks folders, fonts, PDF and image libraries, the database version, overdue scheduled tasks, the email queue and stalled jobs, with the fix for each problem. `wp certificate-generator generate | import | jobs | diagnostics` does the same work from the command line ([commands](doc/guide/documentation.md#wp-cli)).
 - **Students / Teachers / Schools** — manual entry or CSV import/export, no row limits. Imports are checked before anything is saved: column mapping (common header names are recognised), new / updated / duplicate / skipped counts, date order, comma / semicolon / tab and Excel's Windows encoding. Ready-to-edit samples for students, teachers, schools and templates ship in [`assets/samples/`](assets/samples/).
-- **Email** — your own SMTP, Sender.net or Mandrill (or WordPress's mail), per-type email templates with placeholders (including `{verification_code}` and `{certificate_link}`, which opens the certificate's verify page), CC/BCC.
-- **Bulk send** — filter by school, certificate type or import source; background queue; ZIP bundling when a recipient has several certificates; hourly rate limits; email logs with resend.
+- **Email** — your own SMTP, Sender.net or Mandrill (or WordPress's mail), an email template with placeholders (including `{verification_code}` and `{certificate_link}`, which opens the certificate's verify page), CC/BCC.
+- **Bulk send** — by recipient type and email status (the Pro add-on adds school, certificate type and import-source filters); background queue; ZIP bundling when a recipient has several certificates; hourly rate limits; email logs with resend.
 - **Analytics** — delivery charts, expiration reports, recipient renewal reminders.
 - **Search shortcodes** — `[certificate_generator_student_search]`, `[certificate_generator_teacher_search]`, `[certificate_generator_school_search]` let recipients find and download their certificates.
 - **My Certificates** — `[certificate_generator_my_certificates]`: recipients sign in with an emailed link (no account needed) to download their certificates, share them and choose whether their name shows on the verify page. A setting makes the student search require the link too. See [My Certificates](doc/guide/documentation.md#my-certificates-recipients) *(7.9.0)*.

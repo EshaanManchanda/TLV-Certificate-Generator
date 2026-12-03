@@ -111,6 +111,10 @@
                 sources: '#cert-filter-sources'
             };
             $.each(lists, (type, selector) => {
+                // The filter fields come from an add-on; without it the page has none, so there is nothing to fill.
+                if (!$(selector).length) {
+                    return;
+                }
                 $.post(certFilterAjax.ajaxurl, {
                     action: 'certificate_generator_get_filter_options',
                     nonce: certFilterAjax.nonce,

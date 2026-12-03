@@ -39,7 +39,14 @@ default `https://tlvapi.techlovev.in`) is the backend API and has no pricing pag
 | Students / teachers / schools, CSV import & export (no row limit) | ✔ | ✔ | ✔ |
 | Import check before saving: column mapping, counts, date order, encoding / delimiter detection, sample CSV | ✔ | ✔ | ✔ |
 | Certificate email, bulk send and queue (no monthly limit) | ✔ | ✔ | ✔ |
-| Email templates (per type, placeholders, CC/BCC) | ✔ | ✔ | ✔ |
+| Email template with placeholders, used for every recipient | ✔ | ✔ | ✔ |
+| Bulk Send by recipient type and email status; Download and Export of every record of a type | ✔ | ✔ | ✔ |
+| Template statuses Draft / Published / Archived | ✔ | ✔ | ✔ |
+| Email templates per recipient type and per certificate type (reply-to, CC/BCC) *(Pro since 8.0.0 / 2.0.0)* | — | ✔ | ✔ |
+| Scheduled templates that publish on their Event Date, Scheduling tab *(Pro since 8.0.0 / 2.0.0)* | — | ✔ | ✔ |
+| Recipient filters (school, certificate type, source) on Bulk Send, Download, Export *(Pro since 8.0.0 / 2.0.0)* | — | ✔ | ✔ |
+| Shortcode Text tab (sitewide search-form text) *(Pro since 8.0.0 / 2.0.0)* | — | ✔ | ✔ |
+| Email automations, WhatsApp delivery, signed webhooks, n8n / Zapier templates | — | ✔ | ✔ |
 | Recipient renewal reminders (`CG_USE_RENEWAL_REMINDERS`) | ✔ | ✔ | ✔ |
 | Search shortcodes (`[certificate_generator_student_search]`, `[certificate_generator_teacher_search]`, `[certificate_generator_school_search]`) | ✔ | ✔ | ✔ |
 | Verification / QR lookup with unguessable codes (`[certificate_generator_verify_certificate]`) | ✔ | ✔ | ✔ |
@@ -66,7 +73,12 @@ The free plugin exposes these hooks; the Pro add-on uses them and nothing else:
 | `certificate_generator_fonts_page_upload_card` (action) | Fonts page, above the lists | Upload form (Pro) |
 | `certificate_generator_feature_flags` (filter) | Feature toggles on Settings → Features | Adds the six integration toggles (Pro license) |
 | `certificate_generator_admin_menu_integrations` (action) | Fires in the plugin menu, before the Advanced items | Adds the LMS / WooCommerce mapping pages (Pro license) |
-| `CG_PRO_VERSION` (constant) | Hides the "Pro add-on" link on the Plugins screen | Defined when the add-on loads |
+| `certificate_generator_shortcode_text` (filter) | Search-form labels | Shortcode Text tab defaults |
+| `certificate_generator_email_template` (filter) | The email template for each send | Templates per recipient type and per certificate type |
+| `certificate_generator_settings_tab_content_after` (action) | After a built-in settings tab | Template cards under Email Templates |
+| `certificate_generator_template_statuses` / `certificate_generator_template_validation_errors` (filters) | Template editor, list and bulk actions | The Scheduled status and its Event Date rule |
+| `certificate_generator_recipient_filter_fields` (action) | Bulk Send, Download, Export forms | School / certificate type / source dropdowns |
+| `CG_PRO_VERSION` (constant) | Hides the "Pro add-on" link on the Plugins screen; below 2.0.0 shows administrators a notice to update the add-on | Defined when the add-on loads |
 
 ## License keys (local/offline fallback — development only)
 

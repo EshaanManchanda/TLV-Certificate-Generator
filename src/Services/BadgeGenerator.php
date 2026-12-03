@@ -50,7 +50,7 @@ class BadgeGenerator {
 		$filepath   = $badge_dir . '/' . $filename;
 
 		$saved = imagepng( $image, $filepath );
-		imagedestroy( $image );
+		unset( $image ); // frees the GD image (imagedestroy() is a no-op since PHP 8.0 and deprecated in 8.5)
 
 		if ( ! $saved ) {
 			return null;

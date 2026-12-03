@@ -16,8 +16,7 @@ add_action( 'wp_ajax_certificate_generator_pause_queue', 'certificate_generator_
 add_action( 'wp_ajax_certificate_generator_resume_queue', 'certificate_generator_ajax_resume_queue' );
 add_action( 'wp_ajax_certificate_generator_clear_queue', 'certificate_generator_ajax_clear_queue' );
 
-// NEW: Filter-related AJAX handlers
-add_action( 'wp_ajax_certificate_generator_get_filter_options', 'certificate_generator_ajax_get_filter_options' );
+// Recipient preview and send. The filter fields and their options AJAX action belong to the Pro add-on.
 add_action( 'wp_ajax_certificate_generator_preview_recipients', 'certificate_generator_ajax_preview_recipients' );
 add_action( 'wp_ajax_certificate_generator_send_to_filtered', 'certificate_generator_ajax_send_to_filtered' );
 
@@ -212,53 +211,28 @@ function certificate_generator_bulk_send_page() {
 						<p class="cert-help-text"><?php esc_html_e( 'Tick "Already sent" only if you want to send those people their certificate again.', 'certificate-generator' ); ?></p>
 					</fieldset>
 
-					<div class="cg-bs-field">
-						<label for="cert-filter-events"><?php esc_html_e( 'Event', 'certificate-generator' ); ?></label>
-						<select name="events[]" id="cert-filter-events" class="cert-filter-select" multiple size="4"></select>
-					</div>
-
-					<div class="cg-bs-field">
-						<label for="cert-filter-certificate-types"><?php esc_html_e( 'Certificate type', 'certificate-generator' ); ?></label>
-						<select name="certificate_types[]" id="cert-filter-certificate-types" class="cert-filter-select" multiple size="4"></select>
-					</div>
-
-					<div class="cg-bs-field">
-						<label for="cert-filter-schools"><?php esc_html_e( 'School', 'certificate-generator' ); ?></label>
-						<select name="schools[]" id="cert-filter-schools" class="cert-filter-select" multiple size="5"></select>
-					</div>
-
-					<p class="cert-help-text"><?php esc_html_e( 'Lists: nothing selected means "all". Ctrl/Cmd-click to pick several.', 'certificate-generator' ); ?></p>
-
-					<details class="cg-bs-more">
-						<summary><?php esc_html_e( 'More filters', 'certificate-generator' ); ?> <span class="cg-bs-count" id="cg-bs-more-count" hidden></span></summary>
-
-						<div class="cg-bs-field">
-							<label for="cert-filter-year"><?php esc_html_e( 'Year', 'certificate-generator' ); ?></label>
-							<select name="year[]" id="cert-filter-year" class="cert-filter-select" multiple size="3"></select>
-						</div>
-
-						<div class="cg-bs-field">
-							<label for="cert-filter-sources"><?php esc_html_e( 'Import source', 'certificate-generator' ); ?></label>
-							<select name="sources[]" id="cert-filter-sources" class="cert-filter-select" multiple size="3"></select>
-							<p class="cert-help-text"><?php esc_html_e( 'The CSV file a record came from, or an LMS integration.', 'certificate-generator' ); ?></p>
-						</div>
-
-						<div class="cg-bs-field cg-bs-range">
-							<label><?php esc_html_e( 'Issued from', 'certificate-generator' ); ?> <input type="date" name="date_from" id="cert-filter-date-from" class="cert-filter-input"></label>
-							<label><?php esc_html_e( 'to', 'certificate-generator' ); ?> <input type="date" name="date_to" id="cert-filter-date-to" class="cert-filter-input"></label>
-						</div>
-
-						<div class="cg-bs-field">
-							<label for="cert-filter-email-search"><?php esc_html_e( 'Email contains', 'certificate-generator' ); ?></label>
-							<input type="search" name="email_search" id="cert-filter-email-search" class="cert-filter-input" placeholder="<?php esc_attr_e( 'e.g. @school.edu', 'certificate-generator' ); ?>">
-						</div>
-
-						<div class="cg-bs-field">
-							<label for="cert-filter-email-list"><?php esc_html_e( 'Only these emails', 'certificate-generator' ); ?></label>
-							<textarea name="email_list" id="cert-filter-email-list" class="cert-filter-textarea" rows="3" placeholder="<?php esc_attr_e( 'Paste emails, one per line or comma-separated', 'certificate-generator' ); ?>"></textarea>
-							<p class="cert-help-text" id="cg-bs-email-list-note"></p>
-						</div>
-					</details>
+					<?php
+					/**
+					 * Fires where a screen's recipient filter fields go: Event, certificate type, school, year, issue dates, email.
+					 *
+					 * The free plugin keeps the engine that applies recipient filters (certificate_generator_build_recipient_filter_sql(),
+					 * which also enforces the School Coordinator scope) and reads the fields from the request; an extension adds the
+					 * fields themselves. Without one, each screen offers only its basic choices.
+					 *
+					 * @param string $context Where it fires, and the markup expected there:
+					 *   'bulk_send'  Inside #bulk-send-form, after "Email status": `.cg-bs-field` blocks whose controls use the ids
+					 *                assets/js/admin-filters.js reads (#cert-filter-events, -certificate-types, -schools, -year, -sources,
+					 *                -date-from, -date-to, -email-search, -email-list) and fills from the
+					 *                certificate_generator_get_filter_options AJAX action (nonce cert_bulk_send).
+					 *   'download'   Table rows (<tr>) of the Download Certificates filter table, controls named filter_event[],
+					 *                filter_email, filter_school[], filter_cert_type[], filter_year[], filter_date_from, filter_date_to
+					 *                (read by certificate_generator_admin_cert_read_filters()).
+					 *   'export'     A whole <table class="form-table"> inside the CSV export form, controls named filter_year[],
+					 *                filter_school[], filter_cert_type[], filter_date_from, filter_date_to
+					 *                (read by certificate_generator_export_filter_where()).
+					 */
+					do_action( 'certificate_generator_recipient_filter_fields', 'bulk_send' );
+					?>
 				</form>
 			</aside>
 
@@ -306,58 +280,6 @@ function certificate_generator_bulk_send_page() {
 	window.cgBulkSendQueue = <?php echo wp_json_encode( $progress ); ?>;
 	</script>
 	<?php
-}
-
-/**
- * AJAX: Get filter options (schools, certificate types)
- */
-function certificate_generator_ajax_get_filter_options() {
-	check_ajax_referer( 'cert_bulk_send', 'nonce' );
-
-	if ( ! current_user_can( 'certificate_generator_issue' ) ) {
-		wp_send_json_error( array( 'message' => 'Insufficient permissions' ) );
-	}
-
-	$option_type = isset( $_POST['option_type'] ) ? sanitize_text_field( wp_unslash( $_POST['option_type'] ) ) : '';
-
-	$data = array();
-
-	switch ( $option_type ) {
-		case 'schools':
-			$data = certificate_generator_get_unique_schools();
-			break;
-		case 'certificate_types':
-			$data = certificate_generator_get_unique_certificate_types();
-			break;
-		case 'sources':
-			$data = certificate_generator_get_unique_import_sources();
-			break;
-		case 'events':
-			$data = certificate_generator_get_unique_events();
-			break;
-		case 'years':
-			$data = certificate_generator_get_unique_years();
-			break;
-		case 'emails':
-			$data = certificate_generator_get_unique_emails();
-			break;
-		default:
-			wp_send_json_error( array( 'message' => 'Invalid option type' ) );
-	}
-
-	// The lists above are cached for the whole site; a School Coordinator gets only their school's.
-	$school = function_exists( 'certificate_generator_user_school' ) ? certificate_generator_user_school() : null;
-	if ( null !== $school ) {
-		if ( 'schools' === $option_type ) {
-			$data = '' !== $school ? array( $school ) : array();
-		} elseif ( 'sources' === $option_type ) {
-			$data = array(); // CSV file names can name other schools
-		} elseif ( 'emails' === $option_type ) {
-			$data = certificate_generator_school_emails( $school );
-		}
-	}
-
-	wp_send_json_success( $data );
 }
 
 /** Email addresses of one school's students and teachers (the Bulk Send email picker for a School Coordinator). */

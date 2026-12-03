@@ -191,7 +191,7 @@ function certificate_generator_render_documentation_page() {
 			<li>
 				<strong>Bulk send</strong> — go to
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=certificate-bulk-send' ) ); ?>">Bulk Send</a>,
-				filter by school / certificate type, and click <em>Send Certificates</em>.
+				choose the recipients, and click <em>Send Certificates</em>. (Filters by school, certificate type and import source come with the Pro add-on.)
 			</li>
 		</ol>
 
@@ -482,11 +482,8 @@ function certificate_generator_render_documentation_page() {
 				<h4>Customizing search form text</h4>
 				<p>The three search shortcodes (<code>certificate_generator_student_search</code>, <code>certificate_generator_teacher_search</code>, <code>certificate_generator_school_search</code>) support optional attributes to override their title, subtitle, button text, and help text on a specific page:</p>
 				<pre class="cg-pre">[certificate_generator_student_search title="Custom Title" subtitle="Custom subtitle" button_text="Find Mine" help_text="Custom help text"]</pre>
-				<p>To set a <strong>sitewide default</strong> instead of editing every page's shortcode, go to
-					<a href="<?php echo esc_url( admin_url( 'options-general.php?page=certificate_generator_settings&tab=shortcode_text' ) ); ?>">Settings → Shortcode Text</a>.
-					Fields left blank there fall back to the plugin's built-in defaults, and a shortcode attribute on a specific page always overrides the sitewide setting.
-				</p>
-				<div class="cg-note">Resolution order for each piece of text: shortcode attribute → Settings → Shortcode Text value → built-in default.</div>
+				<p>Attributes left out use the built-in text. Everything you pass is shown as plain text (HTML is escaped). The Pro add-on adds a <strong>Shortcode Text</strong> settings tab for sitewide defaults.</p>
+				<div class="cg-note">Resolution order for each piece of text: shortcode attribute → sitewide default (Pro, or the <code>certificate_generator_shortcode_text</code> filter) → built-in default.</div>
 			</div>
 		</details>
 		<hr class="cg-divider">
@@ -530,7 +527,7 @@ function certificate_generator_render_documentation_page() {
 		<details class="cg-section">
 			<summary>Email templates &amp; placeholders</summary>
 			<div class="cg-section-body">
-				<p>Configure per-entity email templates in <strong>Certificate Generator → Settings → Email</strong>.</p>
+				<p>Set the email template in <strong>Settings → Email Templates → Email Template</strong>. It is used for students, teachers and schools. Templates per recipient type and per certificate type come with the Pro add-on; developers can change the template with the <code>certificate_generator_email_template</code> filter.</p>
 				<h4>Available placeholders</h4>
 				<div class="cg-table-wrap"><table class="widefat striped cg-table">
 					<thead><tr><th>Placeholder</th><th>Replaced with</th></tr></thead>
@@ -566,7 +563,7 @@ function certificate_generator_render_documentation_page() {
 			<div class="cg-section-body">
 				<ol>
 					<li>Go to <strong>Certificate Generator → Bulk Send</strong>.</li>
-					<li>Use the filters to narrow by <em>School</em>, <em>Certificate Type</em>, or <em>Post Type</em>.</li>
+					<li>Choose the recipients (students, teachers or schools) and the email status. With the Pro add-on you can also narrow by <em>School</em>, <em>Certificate Type</em> or import <em>Source</em>.</li>
 					<li>Preview the recipient list.</li>
 					<li>Choose whether to <em>skip already sent</em> (recommended — prevents duplicates).</li>
 					<li>Click <strong>Send Certificates</strong>.</li>
@@ -693,7 +690,7 @@ define( 'WP_DEBUG_DISPLAY', false );</pre>
 		<?php
 		$faqs = array(
 			'Can I send certificates to teachers and schools too, not just students?' =>
-				'Yes. The bulk send page lets you choose the entity type (students / teachers / schools) before filtering. Each entity type has its own email template configurable in Settings → Email.',
+				'Yes. The bulk send page lets you choose the entity type (students / teachers / schools) before filtering. All of them use the email template in Settings → Email Templates; the Pro add-on adds a separate template per recipient type and per certificate type.',
 
 			'Will re-sending skip students who already received their certificate?' =>
 				'Yes — the "Skip already sent" checkbox (checked by default) checks the email log and skips any recipient who has a <code>sent</code> entry for their certificate ID.',

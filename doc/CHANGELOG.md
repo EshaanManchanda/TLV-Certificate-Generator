@@ -4,7 +4,42 @@
 
 All notable changes to this plugin should be documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
-## 7.9.4 — unreleased
+## 8.0.0 — unreleased
+
+Ships together with **Certificate Generator Pro 2.0.0**, which needs Free 8.0.0 or later. The move follows the 7.6.0 LMS move: the data stays in Free's options and tables, Free shows no upsell, and Pro brings the UI back.
+
+### Changed (moved to Pro 2.0.0; owner decision 2026-11-16)
+- **Email templates per recipient type and per certificate type.** Free builds the email from the global template only (**Settings → Email Templates → Email Template**) and passes it through the new `certificate_generator_email_template( $template, $context )` filter. The "Priority 0 / 1" cards, `certificate_generator_email_template_render()` and the per-type sanitizer block are gone. That block reset `{type}_email_attach_certificate` to off on every save, which would have switched off Pro's attachments. `SettingsService` no longer seeds per-type defaults. The stored per-type keys in `certificate_generator_settings_email` and the `wp_cg_email_templates` rows are untouched.
+- **Scheduled template status.** The statuses come from `CertificateGenerator\Admin\Pages\TemplatesPage::statuses()`, which is filterable through `certificate_generator_template_statuses`; Free offers Draft, Published and Archived. A template's stored status is kept on save even when it isn't offered. Validation can be extended through `certificate_generator_template_validation_errors`. The Scheduling tab and the Publish Now AJAX moved to Pro. The hourly `certificate_generator_publish_scheduled_templates` event is still scheduled by Free (`Jobs::resume_stale` runs on it); Pro attaches the publish callback. The pending screen shows "Expected availability" only when Scheduled is offered.
+- **Shortcode Text settings tab.** Labels passed to the three search shortcodes go through `certificate_generator_shortcode_text( $text, $key, $atts_value )` and are **escaped with `esc_html()`** (this was an XSS gap for attribute values).
+- **Recipient filter fields** (school, certificate type, source, …) on Bulk Send, Download and Export. Free fires `certificate_generator_recipient_filter_fields( $context )` (`bulk_send`, `download`, `export`). The filter engine stays in Free, including the School Coordinator scope, and still honours `filter_*` request values. Without Pro: Bulk Send keeps Recipients and Email status (the default still skips already-emailed recipients), Download keeps "Certificates For", and exports cover every record of the type.
+
+### Changed
+- Admin menu icon: `dashicons-welcome-learn-more` (graduation cap) instead of `dashicons-award`.
+- The plugin header no longer carries `Tested up to` (Plugin Check 2.2.0 wants it only in `readme.txt`).
+
+### Added
+- Hook `certificate_generator_settings_tab_content_after( $active_tab )`.
+- **Notice for an older Pro add-on:** when an installed Pro is older than 2.0.0, administrators see a dismissible notice asking them to update it. It reads only the Pro version constant.
+- **Opt-in usage ping** (`includes/Admin/usage-optin.php`). Off until an administrator clicks **Allow** on the notice shown on the plugin's screens, or ticks **Settings → General → Usage data**. While on, it sends site details to `https://tlvapi.techlovev.in/api/sites/ping` when you allow it, weekly (cron `certificate_generator_usage_ping`) and on deactivation: site URL and name, admin email, WP/PHP/plugin versions, locale, time zone, certificate count, Pro yes/no, and yes/no per supported LMS/form/WooCommerce plugin. No recipient data is sent. Unticking it sends an `optout` request that deletes the record. Documented in readme `== External services ==`. Option `certificate_generator_usage_optin` (removed on uninstall). Filter `certificate_generator_usage_endpoint`.
+
+### Removed
+- `certificate_generator_get_unique_emails()`, `certificate_generator_get_email_status_for_posts()` and `certificate_generator_parse_email_list()` had no callers.
+
+### Fixed
+- **PHP 8.4+:** CSV export and import passed no `$escape` argument to `fputcsv()`/`fgetcsv()`, which logged a deprecation per row (1,996 entries from one export). The arguments are now explicit, and behaviour is unchanged.
+- **PHP 8.5:** `imagedestroy()` (deprecated in 8.5, a no-op since 8.0) is replaced by `unset()` in `BadgeGenerator` and `PngGenerator`; `tests/Unit/Php85DeprecatedCallsTest.php` guards against 8.5-deprecated calls.
+- **Analytics** (overview, charts, both CSV exports) read the older `wp_certificate_generator` log, which keeps certificates deleted since and knows nothing of revocations. They now read `wp_cg_certificates`, count one certificate per serial number (older versions added a row each time a certificate was generated again: the dev site has 3,032 rows for 1,738 certificates) and leave out `generated_via = 'preview'`. Stat tiles (`certificate_generator_ui_stat()`) keep one decimal for a fractional value, so "Avg Per Day" shows 0.7 instead of 1. `tests/Integration/AnalyticsCountsTest.php`.
+- **Settings → Clear Cache** deleted only transient names used before 7.6.0, with `_` acting as a LIKE wildcard. The new `certificate_generator_clear_cache_transients()` clears the current caches (filter dropdown lists, result / verify page URLs, notice flags) and the old names, with `esc_like()`, through `delete_transient()` so an object cache is cleared too. Bulk Send batches, download jobs, import resume points, rate limits and analytics counters are kept. `tests/Integration/ClearCacheTransientsTest.php`.
+- **375px screens:** the Send Test Email field (Settings → Email Templates) overflowed by 52px; `.cg-row` children can now shrink.
+- **WordPress 6.0–7.0:** `MpdfCanvas` no longer calls `mb_ord()` (WordPress polyfills it only from 7.1); a code-point helper tested against `mb_ord()` for every code point replaces it.
+
+## 7.10.0 — 2026-10-30
+
+### Added
+- **`certificate_generator_certificates_viewed( $email, $serials )`** action: fires when the student result shortcode or My Certificates lists a recipient's certificates (not when nothing is shown). Add-ons use it as an engagement signal; Pro 1.9.0's email automations branch on it. Listed in `doc/dev/ARCHITECTURE.md`.
+
+## 7.9.4 — 2026-10-21
 
 ### Changed
 - **QR code and Serial number are Field Slot types** (template editor → Field Slots → *Type*). A Serial number slot prints the serial with the slot's own font, size, colour, alignment and UPPERCASE, after optional text ("Certificate No."); the serial is now resolved before the slots are drawn, so it prints on a certificate's first render, and `{serial_number}` works in custom-text slots. A QR code slot is always square (Size = width = height, 10–50 mm), placed by its top-left corner; the canvas shows it as a square of its real size, and the debug preview outlines it. The separate *QR Code Settings* and *Serial Number Display* sections are gone: an older template shows them as slots when opened and moves them there on save; until then the PDF, preview and PNG still draw the template-level settings.

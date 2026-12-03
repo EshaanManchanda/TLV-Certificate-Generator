@@ -3,10 +3,9 @@
  * Plugin Name:       Certificate Generator – Bulk PDF Certificates, Email & QR Verification
  * Plugin URI:        https://techlovev.in/plugins/certificate-generator
  * Description:       A comprehensive plugin for managing, generating, and bulk-sending certificates for students and teachers.
- * Version:           7.10.0
+ * Version:           8.0.0
  * Requires at least: 6.0
  * Requires PHP:      8.2
- * Tested up to:      7.1
  * Author:            Eshaan Manchanda
  * Author URI:        https://techlovev.in
  * License:           GPL-2.0-or-later
@@ -19,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define constants for plugin paths
-define( 'CERTIFICATE_GENERATOR_VERSION', '7.10.0' ); // keep in sync with the Version header and readme.txt Stable tag
+define( 'CERTIFICATE_GENERATOR_VERSION', '8.0.0' ); // keep in sync with the Version header and readme.txt Stable tag
 define( 'CERTIFICATE_GENERATOR_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CERTIFICATE_GENERATOR_URL', plugin_dir_url( __FILE__ ) );
 define( 'CERTIFICATE_GENERATOR_QUEUE_BATCH_SIZE', 50 );
@@ -198,6 +197,8 @@ $certificate_generator_optional_files = array(
 	'includes/Cron/jobs.php'                            => 'Scheduled cron jobs',
 	'includes/Admin/documentation.php'                  => 'Documentation & getting started page',
 	'includes/Admin/feedback-contact.php'               => 'Feedback & contact form links',
+	'includes/Admin/usage-optin.php'                    => 'Opt-in usage ping',
+	'includes/Admin/addon-version-notice.php'           => 'Notice for a Pro add-on older than 2.0.0',
 );
 
 $certificate_generator_missing_critical_files = array();
@@ -366,7 +367,7 @@ if ( class_exists( '\CertificateGenerator\Database\CustomTables' ) ) {
 				'certificate_generator_view',
 				'cg-dashboard',
 				'certificate_generator_render_dashboard_page',
-				'dashicons-award',
+				'dashicons-welcome-learn-more', // graduation cap
 				25
 			);
 			// Explicit landing submenu — without this, whichever add_submenu_page()
@@ -826,6 +827,10 @@ function certificate_generator_deactivate() {
 		CertificateGenerator_Cron_Jobs::deactivate();
 	}
 	wp_clear_scheduled_hook( 'cg_reset_monthly_usage' ); // scheduled by versions before 7.6
+	wp_clear_scheduled_hook( 'certificate_generator_usage_ping' );
+	if ( function_exists( 'certificate_generator_usage_send' ) ) {
+		certificate_generator_usage_send( 'deactivated' ); // only when the admin opted in
+	}
 }
 register_deactivation_hook( __FILE__, 'certificate_generator_deactivate' );
 
@@ -917,10 +922,12 @@ function certificate_generator_uninstall() {
 		'certificate_generator_queue_paused',
 		'certificate_generator_feature_toggles',
 		'certificate_generator_verify_page_id', // the page itself is the site owner's content and stays
+		'certificate_generator_usage_optin',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );
 	}
+	delete_metadata( 'user', 0, 'certificate_generator_addon_notice_dismissed', '', true );
 
 	// Remove scheduled cron events.
 	wp_clear_scheduled_hook( 'certificate_generator_process_email_queue' );
@@ -932,6 +939,7 @@ function certificate_generator_uninstall() {
 	wp_clear_scheduled_hook( 'certificate_generator_cleanup_old_zips' );
 	wp_clear_scheduled_hook( 'certificate_generator_send_renewal_reminders' );
 	wp_clear_scheduled_hook( 'certificate_generator_cleanup_logs' );
+	wp_clear_scheduled_hook( 'certificate_generator_usage_ping' );
 	delete_transient( 'certificate_generator_result_page_url' );
 }
 register_uninstall_hook( __FILE__, 'certificate_generator_uninstall' );

@@ -9,9 +9,10 @@ class CertificateGenerator_Cron_Jobs {
 		add_action( 'certificate_generator_cleanup_old_zips', array( __CLASS__, 'cleanup_old_zips' ) );
 		add_action( 'certificate_generator_check_expiring_certificates', array( __CLASS__, 'check_expiring_certificates' ) );
 		add_action( 'certificate_generator_cleanup_old_certificates', array( __CLASS__, 'cleanup_old_certificates' ) );
-		add_action( 'certificate_generator_publish_scheduled_templates', array( __CLASS__, 'publish_scheduled_templates' ) );
 		add_action( 'certificate_generator_send_renewal_reminders', array( __CLASS__, 'send_recipient_renewal_reminders' ) );
 		// Bulk generation jobs: one batch per event; the hourly run reschedules a job whose batch was lost.
+		// The hourly event is named for what it first did, publishing scheduled templates (now the Pro add-on's,
+		// which hooks the same event). The name is a stored cron hook, so it stays: renaming it needs a migration.
 		add_action( 'certificate_generator_job_batch', array( \CertificateGenerator\Services\Jobs::class, 'process' ) );
 		add_action( 'certificate_generator_publish_scheduled_templates', array( \CertificateGenerator\Services\Jobs::class, 'resume_stale' ) );
 		if ( function_exists( 'certificate_generator_ensure_verify_page' ) ) {
@@ -244,40 +245,6 @@ class CertificateGenerator_Cron_Jobs {
 
 		if ( $archived > 0 && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 			certificate_generator_debug_log( "[CG Cron] Archived $archived old expired certificates" );
-		}
-	}
-
-	public static function publish_scheduled_templates() {
-		if ( ! class_exists( '\CertificateGenerator\Database\CustomTables' ) ) {
-			return;
-		}
-
-		$tables    = \CertificateGenerator\Database\CustomTables::instance();
-		$tpl_table = $tables->get_table( 'certificate_templates' );
-
-		$table_exists = $GLOBALS['wpdb']->get_var(
-			$GLOBALS['wpdb']->prepare( 'SHOW TABLES LIKE %s', $tpl_table )
-		) === $tpl_table;
-
-		if ( ! $table_exists ) {
-			return;
-		}
-
-		$today   = current_time( 'Y-m-d' );
-		$updated = $GLOBALS['wpdb']->query(
-			$GLOBALS['wpdb']->prepare(
-				"UPDATE $tpl_table
-				    SET status = 'published', updated_at = NOW()
-				  WHERE status = 'scheduled'
-				    AND event_date IS NOT NULL
-				    AND event_date != '0000-00-00'
-				    AND event_date <= %s",
-				$today
-			)
-		);
-
-		if ( $updated && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-			certificate_generator_debug_log( "[CG Cron] Auto-published $updated scheduled certificate template(s)" );
 		}
 	}
 

@@ -6,58 +6,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fread, WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- CSV rows are streamed with fgetcsv()/fputcsv(); WP_Filesystem has no stream API.
 /**
- * Render a compact Year / School / Cert-type / Date-range filter bar for export pages.
- * Echoes HTML form fields only — caller wraps in <form>.
+ * The filter fields of the CSV export forms (Year / School / Certificate type / Issue date range).
+ *
+ * They are the Pro add-on's: without it the exports cover every record. Echoes form fields only: the caller wraps
+ * them in <form>. See the certificate_generator_recipient_filter_fields hook (Bulk Send page) for the markup expected.
  */
 function certificate_generator_render_export_filter_fields() {
-	$years       = function_exists( 'certificate_generator_get_unique_years' ) ? certificate_generator_get_unique_years() : array();
-	$schools     = function_exists( 'certificate_generator_get_unique_schools' ) ? certificate_generator_get_unique_schools() : array();
-	$cert_types  = function_exists( 'certificate_generator_get_unique_certificate_types' ) ? certificate_generator_get_unique_certificate_types() : array();
-	?>
-	<table class="form-table cg-export-filters">
-		<tr>
-			<th><label><?php esc_html_e( 'Year', 'certificate-generator' ); ?></label></th>
-			<td>
-				<select name="filter_year[]" multiple size="3">
-					<?php foreach ( $years as $y ) : ?>
-						<option value="<?php echo esc_attr( $y ); ?>"><?php echo esc_html( $y ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<p class="description"><?php esc_html_e( 'Hold Ctrl/Cmd to select multiple. Leave empty for all years.', 'certificate-generator' ); ?></p>
-			</td>
-		</tr>
-		<tr>
-			<th><label><?php esc_html_e( 'School', 'certificate-generator' ); ?></label></th>
-			<td>
-				<select name="filter_school[]" multiple size="3">
-					<?php foreach ( $schools as $s ) : ?>
-						<option value="<?php echo esc_attr( $s ); ?>"><?php echo esc_html( $s ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<p class="description"><?php esc_html_e( 'Leave empty for all schools.', 'certificate-generator' ); ?></p>
-			</td>
-		</tr>
-		<tr>
-			<th><label><?php esc_html_e( 'Certificate Type', 'certificate-generator' ); ?></label></th>
-			<td>
-				<select name="filter_cert_type[]" multiple size="3">
-					<?php foreach ( $cert_types as $c ) : ?>
-						<option value="<?php echo esc_attr( $c ); ?>"><?php echo esc_html( $c ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<p class="description"><?php esc_html_e( 'Leave empty for all types.', 'certificate-generator' ); ?></p>
-			</td>
-		</tr>
-		<tr>
-			<th><label><?php esc_html_e( 'Issue Date From', 'certificate-generator' ); ?></label></th>
-			<td><input type="date" name="filter_date_from" value=""></td>
-		</tr>
-		<tr>
-			<th><label><?php esc_html_e( 'Issue Date To', 'certificate-generator' ); ?></label></th>
-			<td><input type="date" name="filter_date_to" value=""></td>
-		</tr>
-	</table>
-	<?php
+	do_action( 'certificate_generator_recipient_filter_fields', 'export' );
 }
 
 /**

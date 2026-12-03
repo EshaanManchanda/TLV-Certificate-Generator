@@ -339,83 +339,6 @@ add_action(
 );
 
 /**
- * Get unique email addresses for a post type
- *
- * @param string|array $post_types Post type(s) to query
- * @return array Array of unique email addresses
- */
-function certificate_generator_get_unique_emails( $post_types = array( 'students', 'teachers', 'schools' ) ) {
-	global $wpdb;
-
-	if ( ! is_array( $post_types ) ) {
-		$post_types = array( $post_types );
-	}
-
-	$placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the IN() list is %s placeholders, filled by prepare()
-
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-	$query = $wpdb->prepare(
-		"SELECT DISTINCT pm.meta_value as email
-         FROM {$wpdb->postmeta} pm
-         INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-         WHERE pm.meta_key = 'email'
-         AND pm.meta_value != ''
-         AND p.post_type IN ($placeholders)
-         AND p.post_status = 'publish'
-         ORDER BY pm.meta_value ASC", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders -- IN() placeholders are generated one per value
-		...$post_types
-	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-	$results = $wpdb->get_col( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-
-	return array_filter( $results );
-}
-
-/**
- * Get email send status for multiple posts
- *
- * @param array $post_ids Array of post IDs
- * @return array Associative array [post_id => status]
- */
-function certificate_generator_get_email_status_for_posts( $post_ids ) {
-	global $wpdb;
-
-	if ( empty( $post_ids ) ) {
-		return array();
-	}
-
-	$table_name   = $wpdb->prefix . 'cert_email_logs';
-	$placeholders = implode( ',', array_fill( 0, count( $post_ids ), '%d' ) );
-
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-	$query = $wpdb->prepare(
-		"SELECT certificate_id,
-                MAX(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) as is_sent,
-                MAX(sent_at) as last_sent
-         FROM $table_name
-         WHERE certificate_id IN ($placeholders)
-         GROUP BY certificate_id", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders -- IN() placeholders are generated one per value
-		...$post_ids
-	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-	$results = $wpdb->get_results( $query, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names come from $wpdb->prefix; other interpolated parts are whitelisted, cast or prepared
-
-	$status_map = array();
-	foreach ( $results as $row ) {
-		$status_map[ $row['certificate_id'] ] = array(
-			'sent'      => (bool) $row['is_sent'],
-			'last_sent' => $row['last_sent'],
-		);
-	}
-
-	return $status_map;
-}
-
-/**
  * Build the filtered recipient set across wp_cg_students/teachers/schools.
  *
  * One row per certificate record; the list, count and statistics all select
@@ -750,33 +673,6 @@ function certificate_generator_count_filtered_recipients( $filters = array() ) {
 		return (int) $wpdb->get_var( $wpdb->prepare( $query, ...$params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 	}
 	return (int) $wpdb->get_var( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-}
-
-/**
- * Parse email list from text input
- * Supports comma-separated, newline-separated, or space-separated emails
- *
- * @param string $email_list_text Raw text input
- * @return array Array of valid email addresses
- */
-function certificate_generator_parse_email_list( $email_list_text ) {
-	if ( empty( $email_list_text ) ) {
-		return array();
-	}
-
-	// Split by common delimiters
-	$emails = preg_split( '/[\s,;]+/', $email_list_text, -1, PREG_SPLIT_NO_EMPTY );
-
-	// Validate and filter
-	$valid_emails = array();
-	foreach ( $emails as $email ) {
-		$email = trim( $email );
-		if ( is_email( $email ) ) {
-			$valid_emails[] = $email;
-		}
-	}
-
-	return array_unique( $valid_emails );
 }
 
 /**

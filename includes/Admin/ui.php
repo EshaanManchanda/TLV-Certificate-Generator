@@ -99,7 +99,7 @@ function certificate_generator_ui_stat( string $label, $value, string $hint = ''
 	$class = 'cg-stat' . ( '' !== $variant ? ' cg-stat--' . sanitize_html_class( $variant ) : '' );
 	echo '<div class="' . esc_attr( $class ) . '">';
 	echo '<div class="cg-stat__label">' . esc_html( $label ) . '</div>';
-	echo '<div class="cg-stat__value">' . esc_html( is_numeric( $value ) ? number_format_i18n( (float) $value ) : (string) $value ) . '</div>';
+	echo '<div class="cg-stat__value">' . esc_html( is_numeric( $value ) ? number_format_i18n( (float) $value, floor( (float) $value ) == $value ? 0 : 1 ) : (string) $value ) . '</div>'; // 0.7 stays 0.7
 	if ( '' !== $hint ) {
 		echo '<div class="cg-stat__hint">' . esc_html( $hint ) . '</div>';
 	}
